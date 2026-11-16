@@ -5,20 +5,27 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
-// TODO: Replace with the real API base URL.
-private const val BASE_URL = "https://example.com/"
+/** Qualifies the `String` that holds the API base URL. */
+@Qualifier @Retention(AnnotationRetention.BINARY) internal annotation class BaseUrl
 
 @Module
 @InstallIn(SingletonComponent::class)
-object NetworkModule {
+internal object NetworkModule {
+
+  @Provides
+  @Singleton
+  @BaseUrl
+  fun provideBaseUrl(): String = BuildConfig.API_BASE_URL
 
   @Provides
   @Singleton
@@ -40,12 +47,14 @@ object NetworkModule {
 
   @Provides
   @Singleton
-  fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit =
-    Retrofit.Builder()
-      .baseUrl(BASE_URL)
+  fun provideRetrofit(okHttpClient: OkHttpClient, json: Json, @BaseUrl baseUrl: String): Retrofit {
+    require(baseUrl.toHttpUrl().isHttps) { "Base URL must use https: $baseUrl" }
+    return Retrofit.Builder()
+      .baseUrl(baseUrl)
       .client(okHttpClient)
       .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
       .build()
+  }
 
   @Provides
   @Singleton
