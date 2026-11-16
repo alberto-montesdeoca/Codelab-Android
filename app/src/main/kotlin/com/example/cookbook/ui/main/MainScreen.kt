@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.example.cookbook.R
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.sampleRecipe
 import com.example.cookbook.ui.theme.CookbookTheme
 
 @Composable
@@ -100,6 +101,6 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun MainScreenPreview() {
-  CookbookTheme { MainScreen(listOf(Recipe(id = 1, title = "Android"))) }
+  CookbookTheme { MainScreen(listOf(sampleRecipe(id = 1, title = "Android"))) }
 }
 

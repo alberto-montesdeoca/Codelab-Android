@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.sampleRecipe
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -25,4 +26,4 @@ class MainScreenTest {
 }
 
 private val FAKE_DATA =
-  listOf(Recipe(1, "Sample1"), Recipe(2, "Sample2"), Recipe(3, "Sample3"))
+  listOf(sampleRecipe(1, "Sample1"), sampleRecipe(2, "Sample2"), sampleRecipe(3, "Sample3"))

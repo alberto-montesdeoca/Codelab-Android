@@ -1,6 +1,7 @@
 package com.example.cookbook.ui.main
 
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.sampleRecipe
 import com.example.cookbook.domain.repository.RecipeRepository
 import junit.framework.TestCase.assertEquals
 import kotlinx.coroutines.flow.Flow
@@ -18,5 +19,5 @@ class MainScreenViewModelTest {
 }
 
 private class FakeRecipeRepository : RecipeRepository {
-  override val recipes: Flow<List<Recipe>> = flowOf(listOf(Recipe(id = 1, title = "Sample")))
+  override val recipes: Flow<List<Recipe>> = flowOf(listOf(sampleRecipe(id = 1, title = "Sample")))
 }
