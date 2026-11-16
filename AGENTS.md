@@ -51,7 +51,7 @@ data/repository/     Repository implementations and their Hilt bindings
 - Null safety and types: no `!!`. Use enums and `@JvmInline value class` for closed sets and ids. Do not add an `else` branch to a `when` over your own sealed types.
 - Coroutines: catch specific exceptions, never a blanket `catch (e: Exception)` that swallows `CancellationException`.
 - Networking: HTTPS only, no cleartext exceptions.
-- Room: name tables and columns explicitly. Filter and sort in the query. Commit exported schemas in `app/schemas/`, and add a migration test whenever the schema version changes.
+- Room: name tables and columns explicitly. Filter and sort in the query. Never `SELECT *` (or `table.*`): list the columns each query needs. Commit exported schemas in `app/schemas/`, and add a migration test whenever the schema version changes.
 - Secrets: never store tokens or passwords in DataStore or SharedPreferences. Use the Android Keystore.
 - Lists: give `LazyColumn` items a stable `key`.
 - UI text: use `stringResource` and `MaterialTheme.typography` (sp units) so text follows the user's size setting. Do not lock orientation or assume a fixed width.

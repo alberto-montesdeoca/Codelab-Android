@@ -11,5 +11,5 @@ import kotlinx.coroutines.flow.map
 class DefaultRecipeRepository @Inject constructor(private val recipeDao: RecipeDao) :
   RecipeRepository {
   override val recipes: Flow<List<Recipe>> =
-    recipeDao.observeAll().map { entities -> entities.map { it.toDomain() } }
+    recipeDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 }

@@ -18,7 +18,7 @@ class RecipeDtoMapperTest {
   }
 
   @Test
-  fun toDomain_wrapsIdInRecipeId() {
+  fun toDomain_wrapsServerIdInRecipeId() {
     assertEquals(RecipeId(7), dto(id = 7).toDomain().id)
   }
 

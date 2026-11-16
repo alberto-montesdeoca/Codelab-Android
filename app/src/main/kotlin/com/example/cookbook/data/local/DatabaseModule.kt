@@ -20,6 +20,7 @@ object DatabaseModule {
   fun provideDatabase(@ApplicationContext context: Context): CookbookDatabase =
     Room.databaseBuilder<CookbookDatabase>(context, "cookbook.db")
       .setDriver(BundledSQLiteDriver())
+      .addMigrations(Migration1To2)
       .setQueryCoroutineContext(Dispatchers.IO)
       .build()
 

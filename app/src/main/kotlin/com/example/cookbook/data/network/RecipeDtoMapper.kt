@@ -5,6 +5,11 @@ import com.example.cookbook.domain.model.Difficulty
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.model.RecipeId
 
+/**
+ * Maps a DTO straight to the domain model. The resulting [RecipeId] carries the **server** id,
+ * not the local database id, so nothing stored may be built from it. The sync step replaces this
+ * with a DTO-to-entity mapper.
+ */
 internal fun RecipeDto.toDomain(): Recipe =
   Recipe(
     id = RecipeId(id),

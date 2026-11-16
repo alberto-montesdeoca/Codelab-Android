@@ -75,11 +75,11 @@ dependencies {
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-  // Local tests: jUnit, coroutines, Android runner
+  // Local tests: JUnit, coroutines, Android runner
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
 
-  // Instrumented tests: jUnit rules and runners
+  // Instrumented tests: JUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.runner)
@@ -99,6 +99,7 @@ dependencies {
   implementation(libs.androidx.room3.runtime)
   ksp(libs.androidx.room3.compiler)
   implementation(libs.androidx.sqlite.bundled)
+  androidTestImplementation(libs.androidx.room3.testing)
 
   // Network
   implementation(libs.retrofit)
