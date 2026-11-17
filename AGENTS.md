@@ -47,6 +47,7 @@ data/repository/     Repository implementations and their Hilt bindings
 
 ## Other practices
 - Dependency injection: constructors only. Bind interfaces with `@Binds` in a Hilt module. Depend on the interface, never the concrete class.
+  - Exception: `RecipeDao` is an `abstract class` so it can hold `@Transaction` methods with a body. Room DAOs are injected as that type; repositories are still the interfaces the UI depends on.
 - Domain layer: only models, repository interfaces and logic shared by more than one screen. Do not wrap a repository call in a use case that just forwards it.
 - Null safety and types: no `!!`. Use enums and `@JvmInline value class` for closed sets and ids. Do not add an `else` branch to a `when` over your own sealed types.
 - Coroutines: catch specific exceptions, never a blanket `catch (e: Exception)` that swallows `CancellationException`.
