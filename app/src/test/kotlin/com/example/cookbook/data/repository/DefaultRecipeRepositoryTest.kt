@@ -12,6 +12,7 @@ import com.example.cookbook.domain.model.Difficulty
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.model.RecipeId
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -28,7 +29,7 @@ import retrofit2.Response
 class DefaultRecipeRepositoryTest {
   private val dao = FakeRecipeDao(cuisineNames = mapOf(7L to "Italian", 8L to "Thai"))
   private val api = FakeCookbookApi()
-  private val repository = DefaultRecipeRepository(dao, api)
+  private val repository = DefaultRecipeRepository(dao, api, Dispatchers.Unconfined)
 
   @Test
   fun emptyDatabase_emitsNoRecipes() = runTest {
@@ -114,17 +115,20 @@ class DefaultRecipeRepositoryTest {
 
     dao.insert(entity(title = "Risotto"))
 
-    assertEquals(listOf(emptyList(), listOf("Risotto")), emissions.map { rows -> rows.map { it.title } })
+    assertEquals(
+      listOf(emptyList(), listOf("Risotto")),
+      emissions.map { rows -> rows.map { it.title } },
+    )
   }
 
   @Test
   fun refresh_withThreePages_readsEveryRecipeFromTheRepository() = runTest {
     val served = fakeRecipeDtos(70)
-    val repository = repositoryServing(served)
+    val refreshing = repositoryServing(served)
 
-    val result = repository.refresh()
+    val result = refreshing.refresh()
 
-    val stored = repository.recipes.first()
+    val stored = refreshing.recipes.first()
     assertEquals(DataResult.Success(Unit), result)
     assertEquals(served.map { it.name }.toSet(), stored.map { it.title }.toSet())
     assertEquals(70, stored.size)
@@ -133,104 +137,105 @@ class DefaultRecipeRepositoryTest {
 
   @Test
   fun refresh_requestsEachPageOnce_withPositiveLimit() = runTest {
-    val api = FakeCookbookApi(fakeRecipeDtos(70))
+    val fakeApi = FakeCookbookApi(fakeRecipeDtos(70))
 
-    DefaultRecipeRepository(dao, api).refresh()
+    DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined).refresh()
 
-    assertEquals(listOf(0, 30, 60), api.requests.map { it.skip })
-    assertTrue(api.requests.all { it.limit == 30 })
+    assertEquals(listOf(0, 30, 60), fakeApi.requests.map { it.skip })
+    assertTrue(fakeApi.requests.all { it.limit == 30 })
   }
 
   @Test
   fun refresh_whenTotalIsAMultipleOfPageSize_makesNoTrailingRequest() = runTest {
-    val api = FakeCookbookApi(fakeRecipeDtos(60))
+    val fakeApi = FakeCookbookApi(fakeRecipeDtos(60))
 
-    DefaultRecipeRepository(dao, api).refresh()
+    DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined).refresh()
 
-    assertEquals(2, api.requests.size)
+    assertEquals(2, fakeApi.requests.size)
   }
 
   @Test
   fun refresh_whenTotalIsZero_succeedsAfterOneRequest() = runTest {
-    val api = FakeCookbookApi(emptyList())
+    val fakeApi = FakeCookbookApi(emptyList())
 
-    val result = DefaultRecipeRepository(dao, api).refresh()
+    val result = DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined).refresh()
 
     assertEquals(DataResult.Success(Unit), result)
-    assertEquals(1, api.requests.size)
+    assertEquals(1, fakeApi.requests.size)
   }
 
   @Test
   fun refresh_whenApiFails_returnsTheTypedError() = runTest {
-    val api = failingSecondRefresh()
-    val repository = DefaultRecipeRepository(dao, api)
-    repository.refresh()
+    val fakeApi = failingSecondRefresh()
+    val refreshing = DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined)
+    check(refreshing.refresh() == DataResult.Success(Unit))
 
-    val result = repository.refresh()
+    val result = refreshing.refresh()
 
     assertEquals(DataResult.Failure(DataError.SERVER_ERROR), result)
   }
 
   @Test
   fun refresh_whenApiFails_keepsStoredRecipes() = runTest {
-    val api = failingSecondRefresh()
-    val repository = DefaultRecipeRepository(dao, api)
-    repository.refresh()
-    val before = repository.recipes.first()
+    val fakeApi = failingSecondRefresh()
+    val refreshing = DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined)
+    check(refreshing.refresh() == DataResult.Success(Unit))
+    val before = refreshing.recipes.first()
+    check(before.isNotEmpty())
 
-    repository.refresh()
+    refreshing.refresh()
 
-    assertEquals(before, repository.recipes.first())
-    assertEquals(10, before.size)
+    assertEquals(before, refreshing.recipes.first())
   }
 
   @Test
   fun refresh_whenOffline_returnsOffline() = runTest {
-    val api = FakeCookbookApi(fakeRecipeDtos(10))
-    api.failOnCall(1, IOException("no network"))
+    val fakeApi = FakeCookbookApi(fakeRecipeDtos(10))
+    fakeApi.failOnCall(1, IOException("no network"))
 
-    val result = DefaultRecipeRepository(dao, api).refresh()
+    val result = DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined).refresh()
 
     assertEquals(DataResult.Failure(DataError.OFFLINE), result)
   }
 
   @Test
   fun refresh_whenALaterPageFails_savesNothing() = runTest {
-    val api = FakeCookbookApi(fakeRecipeDtos(70))
-    api.failOnCall(3, IOException("dropped"))
-    val repository = DefaultRecipeRepository(dao, api)
+    val fakeApi = FakeCookbookApi(fakeRecipeDtos(70))
+    fakeApi.failOnCall(3, IOException("dropped"))
+    val refreshing = DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined)
 
-    repository.refresh()
+    val result = refreshing.refresh()
 
-    assertTrue(repository.recipes.first().isEmpty())
+    assertEquals(DataResult.Failure(DataError.OFFLINE), result)
+    assertTrue(refreshing.recipes.first().isEmpty())
   }
 
   @Test
   fun refresh_whenPageIsEmptyBeforeTotal_returnsBadData_andSavesNothing() = runTest {
-    val api = FakeCookbookApi(fakeRecipeDtos(10), total = 50)
-    val repository = DefaultRecipeRepository(dao, api)
+    val fakeApi = FakeCookbookApi(fakeRecipeDtos(10), total = 50)
+    val refreshing = DefaultRecipeRepository(dao, fakeApi, Dispatchers.Unconfined)
 
-    val result = repository.refresh()
+    val result = refreshing.refresh()
 
     assertEquals(DataResult.Failure(DataError.BAD_DATA), result)
-    assertTrue(repository.recipes.first().isEmpty())
+    assertTrue(refreshing.recipes.first().isEmpty())
   }
 
   @Test
   fun refresh_twice_doesNotDuplicateRecipes_andKeepsLocalIds() = runTest {
-    val repository = repositoryServing(fakeRecipeDtos(40))
-    repository.refresh()
-    val idsByTitle = repository.recipes.first().associate { it.title to it.id }
+    val refreshing = repositoryServing(fakeRecipeDtos(40))
+    refreshing.refresh()
+    val idsByTitle = refreshing.recipes.first().associate { it.title to it.id }
 
-    repository.refresh()
+    refreshing.refresh()
 
-    val after = repository.recipes.first()
+    val after = refreshing.recipes.first()
     assertEquals(40, after.size)
     assertEquals(idsByTitle, after.associate { it.title to it.id })
   }
 
   private fun repositoryServing(recipes: List<RecipeDto>) =
-    DefaultRecipeRepository(dao, FakeCookbookApi(recipes))
+    DefaultRecipeRepository(dao, FakeCookbookApi(recipes), Dispatchers.Unconfined)
 
   /** Serves 10 recipes in one page, and fails the second request with a 500. */
   private fun failingSecondRefresh() =

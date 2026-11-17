@@ -33,20 +33,32 @@ class RecipeDtoMapperTest {
   }
 
   @Test
-  fun toServerRecipe_mapsServingsImageAndRating() {
-    val recipe = dto().toServerRecipe()
+  fun toServerRecipe_mapsServings() {
+    assertEquals(2, dto().toServerRecipe().servings)
+  }
 
-    assertEquals(Triple(2, "https://example.com/i.webp", 4.0), Triple(recipe.servings, recipe.imageUrl, recipe.rating))
+  @Test
+  fun toServerRecipe_mapsImageUrl() {
+    assertEquals("https://example.com/i.webp", dto().toServerRecipe().imageUrl)
+  }
+
+  @Test
+  fun toServerRecipe_mapsRating() {
+    assertEquals(4.0, dto().toServerRecipe().rating, 0.0)
   }
 
   @Test
   fun toServerRecipe_mapsIngredientsInOrder() {
-    assertEquals(listOf("Flour", "Water"), dto(ingredients = listOf("Flour", "Water")).toServerRecipe().ingredients)
+    val recipe = dto(ingredients = listOf("Flour", "Water")).toServerRecipe()
+
+    assertEquals(listOf("Flour", "Water"), recipe.ingredients)
   }
 
   @Test
   fun toServerRecipe_mapsInstructionsToStepsInOrder() {
-    assertEquals(listOf("Mix", "Bake"), dto(instructions = listOf("Mix", "Bake")).toServerRecipe().steps)
+    val recipe = dto(instructions = listOf("Mix", "Bake")).toServerRecipe()
+
+    assertEquals(listOf("Mix", "Bake"), recipe.steps)
   }
 
   @Test

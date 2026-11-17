@@ -3,9 +3,9 @@ package com.example.cookbook.data.network
 /**
  * In-memory [CookbookApi] that serves [recipes] by `limit` and `skip`.
  *
- * `total` in every page is the list size unless [total] overrides it. A [total] larger than the list
- * makes the later pages empty. Every request is recorded in [requests]. [failOnCall] makes the nth
- * request (counting from 1) throw, so tests pass the real `IOException` or `HttpException` and
+ * `total` in every page is the list size unless [total] overrides it. A [total] larger than the
+ * list makes the later pages empty. Every request is recorded in [requests]. [failOnCall] makes the
+ * nth request (counting from 1) throw, so tests pass the real `IOException` or `HttpException` and
  * `safeApiCall`'s mapping runs.
  */
 internal class FakeCookbookApi(

@@ -11,23 +11,32 @@ import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.repository.RecipeRepository
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
-/** DummyJSON's own default. Positive, so the `limit = 0` ("return everything") case cannot occur. */
+/** DummyJSON's own default. Positive, so the `limit = 0` ("return everything") trap is avoided. */
 private const val PAGE_SIZE = 30
 
 internal class DefaultRecipeRepository
 @Inject
-constructor(private val recipeDao: RecipeDao, private val api: CookbookApi) : RecipeRepository {
+constructor(
+  private val recipeDao: RecipeDao,
+  private val api: CookbookApi,
+  @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+) : RecipeRepository {
   override val recipes: Flow<List<Recipe>> =
     recipeDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
-  override suspend fun refresh(): DataResult<Unit> {
+  override suspend fun refresh(): DataResult<Unit> = withContext(ioDispatcher) { downloadAndSave() }
+
+  private suspend fun downloadAndSave(): DataResult<Unit> {
     val received = mutableListOf<RecipeDto>()
     while (true) {
+      val result = safeApiCall { api.getRecipes(limit = PAGE_SIZE, skip = received.size) }
       val page =
-        when (val result = safeApiCall { api.getRecipes(limit = PAGE_SIZE, skip = received.size) }) {
+        when (result) {
           is DataResult.Failure -> return result
           is DataResult.Success -> result.data
         }
