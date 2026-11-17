@@ -1,6 +1,7 @@
 package com.example.cookbook.data.repository
 
 import com.example.cookbook.domain.repository.RecipeRepository
+import com.example.cookbook.domain.repository.SettingsRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -13,4 +14,8 @@ internal abstract class RepositoryModule {
   @Binds
   @Singleton
   abstract fun bindRecipeRepository(impl: DefaultRecipeRepository): RecipeRepository
+
+  @Binds
+  @Singleton
+  abstract fun bindSettingsRepository(impl: DefaultSettingsRepository): SettingsRepository
 }

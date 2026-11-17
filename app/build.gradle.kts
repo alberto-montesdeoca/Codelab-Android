@@ -101,6 +101,9 @@ dependencies {
   implementation(libs.androidx.sqlite.bundled)
   androidTestImplementation(libs.androidx.room3.testing)
 
+  // DataStore
+  implementation(libs.androidx.datastore.preferences)
+
   // Network
   implementation(libs.retrofit)
   implementation(libs.retrofit.converter.kotlinx.serialization)
