@@ -2,14 +2,43 @@ package com.example.cookbook.data.repository
 
 import com.example.cookbook.data.local.RecipeDao
 import com.example.cookbook.data.local.toDomain
+import com.example.cookbook.data.network.CookbookApi
+import com.example.cookbook.data.network.RecipeDto
+import com.example.cookbook.data.network.safeApiCall
+import com.example.cookbook.data.network.toServerRecipe
+import com.example.cookbook.domain.model.DataError
+import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.repository.RecipeRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class DefaultRecipeRepository @Inject constructor(private val recipeDao: RecipeDao) :
-  RecipeRepository {
+/** DummyJSON's own default. Positive, so the `limit = 0` ("return everything") case cannot occur. */
+private const val PAGE_SIZE = 30
+
+internal class DefaultRecipeRepository
+@Inject
+constructor(private val recipeDao: RecipeDao, private val api: CookbookApi) : RecipeRepository {
   override val recipes: Flow<List<Recipe>> =
     recipeDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+  override suspend fun refresh(): DataResult<Unit> {
+    val received = mutableListOf<RecipeDto>()
+    while (true) {
+      val page =
+        when (val result = safeApiCall { api.getRecipes(limit = PAGE_SIZE, skip = received.size) }) {
+          is DataResult.Failure -> return result
+          is DataResult.Success -> result.data
+        }
+      // An empty page before the total is reached would loop forever and hide a partial set.
+      if (page.recipes.isEmpty() && received.size < page.total) {
+        return DataResult.Failure(DataError.BAD_DATA)
+      }
+      received += page.recipes
+      if (received.size >= page.total) break
+    }
+    recipeDao.saveServerRecipes(received.map { it.toServerRecipe() })
+    return DataResult.Success(Unit)
+  }
 }

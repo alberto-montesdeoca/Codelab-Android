@@ -1,40 +1,62 @@
 package com.example.cookbook.data.network
 
-import com.example.cookbook.domain.model.Cuisine
 import com.example.cookbook.domain.model.Difficulty
-import com.example.cookbook.domain.model.RecipeId
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RecipeDtoMapperTest {
   @Test
-  fun toDomain_usesNameAsTitle() {
-    assertEquals("Pizza", dto(name = "Pizza").toDomain().title)
+  fun toServerRecipe_usesServerIdAsRemoteId() {
+    assertEquals(7L, dto(id = 7).toServerRecipe().remoteId)
   }
 
   @Test
-  fun toDomain_sumsPrepAndCookMinutes() {
-    assertEquals(35, dto(prep = 20, cook = 15).toDomain().totalMinutes)
+  fun toServerRecipe_usesNameAsTitle() {
+    assertEquals("Pizza", dto(name = "Pizza").toServerRecipe().title)
   }
 
   @Test
-  fun toDomain_wrapsServerIdInRecipeId() {
-    assertEquals(RecipeId(7), dto(id = 7).toDomain().id)
+  fun toServerRecipe_keepsPrepAndCookMinutesApart() {
+    val recipe = dto(prep = 20, cook = 15).toServerRecipe()
+
+    assertEquals(20 to 15, recipe.prepMinutes to recipe.cookMinutes)
   }
 
   @Test
-  fun toDomain_wrapsCuisineName() {
-    assertEquals(Cuisine("Thai"), dto(cuisine = "Thai").toDomain().cuisine)
+  fun toServerRecipe_passesCuisineNameThrough() {
+    assertEquals("Thai", dto(cuisine = "Thai").toServerRecipe().cuisineName)
   }
 
   @Test
-  fun knownDifficulty_mapsToMatchingEnum() {
-    assertEquals(Difficulty.HARD, dto(difficulty = "Hard").toDomain().difficulty)
+  fun toServerRecipe_passesBlankCuisineThrough() {
+    assertEquals("  ", dto(cuisine = "  ").toServerRecipe().cuisineName)
   }
 
   @Test
-  fun unknownDifficulty_mapsToUnknownWithoutCrashing() {
-    assertEquals(Difficulty.UNKNOWN, dto(difficulty = "Insane").toDomain().difficulty)
+  fun toServerRecipe_mapsServingsImageAndRating() {
+    val recipe = dto().toServerRecipe()
+
+    assertEquals(Triple(2, "https://example.com/i.webp", 4.0), Triple(recipe.servings, recipe.imageUrl, recipe.rating))
+  }
+
+  @Test
+  fun toServerRecipe_mapsIngredientsInOrder() {
+    assertEquals(listOf("Flour", "Water"), dto(ingredients = listOf("Flour", "Water")).toServerRecipe().ingredients)
+  }
+
+  @Test
+  fun toServerRecipe_mapsInstructionsToStepsInOrder() {
+    assertEquals(listOf("Mix", "Bake"), dto(instructions = listOf("Mix", "Bake")).toServerRecipe().steps)
+  }
+
+  @Test
+  fun toServerRecipe_storesKnownDifficultyAsEnumName() {
+    assertEquals(Difficulty.HARD.name, dto(difficulty = "Hard").toServerRecipe().difficulty)
+  }
+
+  @Test
+  fun toServerRecipe_storesUnknownDifficultyAsUnknown() {
+    assertEquals(Difficulty.UNKNOWN.name, dto(difficulty = "Insane").toServerRecipe().difficulty)
   }
 
   @Test
@@ -59,12 +81,14 @@ class RecipeDtoMapperTest {
     cook: Int = 1,
     difficulty: String = "Easy",
     cuisine: String = "Italian",
+    ingredients: List<String> = emptyList(),
+    instructions: List<String> = emptyList(),
   ) =
     RecipeDto(
       id = id,
       name = name,
-      ingredients = emptyList(),
-      instructions = emptyList(),
+      ingredients = ingredients,
+      instructions = instructions,
       prepTimeMinutes = prep,
       cookTimeMinutes = cook,
       servings = 2,
