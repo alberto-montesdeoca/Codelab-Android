@@ -23,5 +23,10 @@ class FakeRecipeRepository(initialRecipes: List<Recipe> = emptyList()) : RecipeR
     emitAll(stored)
   }
 
+  /** Replaces the stored recipes. Active collectors of [recipes] receive the new list. */
+  fun setRecipes(recipes: List<Recipe>) {
+    stored.value = recipes
+  }
+
   override suspend fun refresh(): DataResult<Unit> = refreshResult
 }

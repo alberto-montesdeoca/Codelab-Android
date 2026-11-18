@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -91,9 +92,28 @@ class DefaultRecipeRepositoryTest {
         servings = 4,
         imageUrl = "https://example.com/pad-thai.png",
         rating = 4.5,
+        isFavourite = false,
       ),
       recipe,
     )
+  }
+
+  @Test
+  fun favouriteEntity_mapsToFavouriteRecipe() = runTest {
+    dao.insert(entity(isFavourite = true))
+
+    val recipe = repository.recipes.first().single()
+
+    assertTrue(recipe.isFavourite)
+  }
+
+  @Test
+  fun nonFavouriteEntity_mapsToNonFavouriteRecipe() = runTest {
+    dao.insert(entity(isFavourite = false))
+
+    val recipe = repository.recipes.first().single()
+
+    assertFalse(recipe.isFavourite)
   }
 
   @Test
@@ -253,6 +273,7 @@ class DefaultRecipeRepositoryTest {
     servings: Int = 2,
     imageUrl: String = "https://example.com/r.png",
     rating: Double = 4.0,
+    isFavourite: Boolean = false,
   ) =
     RecipeEntity(
       remoteId = remoteId,
@@ -264,5 +285,6 @@ class DefaultRecipeRepositoryTest {
       servings = servings,
       imageUrl = imageUrl,
       rating = rating,
+      isFavourite = isFavourite,
     )
 }

@@ -9,4 +9,5 @@ data class Recipe(
   val servings: Int,
   val imageUrl: String,
   val rating: Double,
+  val isFavourite: Boolean,
 )
