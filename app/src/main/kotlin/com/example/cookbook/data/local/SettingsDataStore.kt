@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.example.cookbook.data.dispatcher.IoDispatcher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -15,8 +16,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /**
@@ -35,7 +36,7 @@ internal val FAVOURITES_ONLY_KEY = booleanPreferencesKey("favourites_only")
  * this.
  */
 internal fun createSettingsDataStore(
-  scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+  scope: CoroutineScope,
   produceFile: () -> File,
 ): DataStore<Preferences> =
   PreferenceDataStoreFactory.create(
@@ -49,6 +50,11 @@ internal fun createSettingsDataStore(
 internal object SettingsDataStoreModule {
   @Provides
   @Singleton
-  fun provideSettingsDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-    createSettingsDataStore { context.preferencesDataStoreFile(SETTINGS_FILE_NAME) }
+  fun provideSettingsDataStore(
+    @ApplicationContext context: Context,
+    @IoDispatcher ioDispatcher: CoroutineDispatcher,
+  ): DataStore<Preferences> =
+    createSettingsDataStore(CoroutineScope(ioDispatcher + SupervisorJob())) {
+      context.preferencesDataStoreFile(SETTINGS_FILE_NAME)
+    }
 }

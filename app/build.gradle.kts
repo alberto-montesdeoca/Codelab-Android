@@ -16,6 +16,7 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
+    testInstrumentationRunner = "com.example.cookbook.HiltTestRunner"
     buildConfigField("String", "API_BASE_URL", "\"https://dummyjson.com/\"")
   }
 
@@ -46,6 +47,12 @@ android {
 kotlin {
   jvmToolchain(17)
 }
+
+// The in-memory fakes live in src/sharedTest and compile into both test source sets, so unit tests
+// and androidTest reuse one copy. Keep that folder to fakes with no JUnit or coroutines-test code.
+android.sourceSets.named("test") { kotlin.directories += "src/sharedTest/kotlin" }
+
+android.sourceSets.named("androidTest") { kotlin.directories += "src/sharedTest/kotlin" }
 
 room3 {
   schemaDirectory("$projectDir/schemas")
@@ -93,6 +100,8 @@ dependencies {
   // Hilt
   implementation(libs.hilt.android)
   ksp(libs.hilt.compiler)
+  androidTestImplementation(libs.hilt.android.testing)
+  kspAndroidTest(libs.hilt.compiler)
   implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 
   // Room 3

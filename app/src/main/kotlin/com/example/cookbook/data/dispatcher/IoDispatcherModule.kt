@@ -1,4 +1,4 @@
-package com.example.cookbook.data.repository
+package com.example.cookbook.data.dispatcher
 
 import dagger.Module
 import dagger.Provides
