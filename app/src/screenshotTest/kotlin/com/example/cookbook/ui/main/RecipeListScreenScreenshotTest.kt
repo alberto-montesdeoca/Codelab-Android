@@ -85,6 +85,7 @@ private fun RecipeListSample(state: MainScreenUiState) {
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
       onRecipeClick = {},
+      onNewRecipeClick = {},
     )
   }
 }

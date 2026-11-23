@@ -1,5 +1,6 @@
 package com.example.cookbook.domain.model
 
+/** A stored recipe. [isMine] is `true` when the user wrote it on this device. */
 data class Recipe(
   val id: RecipeId,
   val title: String,
@@ -10,4 +11,5 @@ data class Recipe(
   val imageUrl: String,
   val rating: Double,
   val isFavourite: Boolean,
+  val isMine: Boolean,
 )

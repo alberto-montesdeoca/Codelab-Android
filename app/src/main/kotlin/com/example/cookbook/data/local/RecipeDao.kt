@@ -6,7 +6,11 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
-private const val OTHER_CUISINE = "Other"
+/** The cuisine of a recipe with a blank cuisine name, and of every recipe the user writes. */
+internal const val OTHER_CUISINE = "Other"
+
+/** Trims the name, and stores a blank one as [OTHER_CUISINE]. */
+private fun String.toStoredCuisineName(): String = trim().ifEmpty { OTHER_CUISINE }
 
 private const val RECIPE_WITH_CUISINE =
   """
@@ -70,16 +74,18 @@ abstract class RecipeDao {
 
   /**
    * Stores a recipe the user wrote, with its ingredients and steps, and returns the new local id.
-   * It has no remote id and is marked as user-created. Throws and stores nothing when
-   * [NewUserRecipe.cuisineId] is unknown.
+   * It has no remote id and is marked as user-created. Its cuisine is created when absent, in the
+   * same transaction, so a failed insert leaves no orphan cuisine.
    */
   @Transaction
   open suspend fun insertUserRecipe(recipe: NewUserRecipe): Long {
+    val cuisineName = recipe.cuisineName.toStoredCuisineName()
+    insertCuisineIfAbsent(cuisineName)
     val id =
       insert(
         RecipeEntity(
           remoteId = null,
-          cuisineId = recipe.cuisineId,
+          cuisineId = cuisineIdByName(cuisineName),
           title = recipe.title,
           difficulty = recipe.difficulty.name,
           prepMinutes = recipe.prepMinutes,
@@ -104,7 +110,7 @@ abstract class RecipeDao {
   @Transaction
   open suspend fun saveServerRecipes(batch: List<ServerRecipe>) {
     batch.forEach { recipe ->
-      val cuisineName = recipe.cuisineName.trim().ifEmpty { OTHER_CUISINE }
+      val cuisineName = recipe.cuisineName.toStoredCuisineName()
       insertCuisineIfAbsent(cuisineName)
       upsertServerRow(
         remoteId = recipe.remoteId,

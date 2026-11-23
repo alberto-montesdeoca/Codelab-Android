@@ -1,6 +1,9 @@
 package com.example.cookbook.domain.model
 
-/** Outcome of checking a new recipe. Only the first broken rule is reported. */
+/**
+ * Outcome of checking a new recipe. The combined check reports only the first broken rule. A
+ * per-field check reports that field's outcome: [VALID] or that field's failure.
+ */
 enum class RecipeValidationResult {
   /** Every rule passed. */
   VALID,

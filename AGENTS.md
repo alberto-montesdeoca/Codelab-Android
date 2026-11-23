@@ -35,6 +35,7 @@ data/repository/     Repository implementations and their Hilt bindings
    - Handle UI events with ViewModel functions (`onToggleRead(...)`). Do not expose extra flows for them.
    - No `Context`, composables or `View` types in a ViewModel.
    - Never use `GlobalScope`. Launch work in `viewModelScope`.
+   - Exception: a form's text lives in `TextFieldState` holders owned by the ViewModel and carried in `uiState` (see `ui/newrecipe`). A text field fed from an async `StateFlow` drops typed characters.
 3. **Repository is the single source of truth.**
    - The UI only talks to repository interfaces in `domain/repository`.
    - Room is the source of truth. The network writes into the database and the UI observes the database through a `Flow`.

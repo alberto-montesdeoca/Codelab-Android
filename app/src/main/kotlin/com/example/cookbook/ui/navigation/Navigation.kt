@@ -21,6 +21,7 @@ import com.example.cookbook.domain.model.RecipeId
 import com.example.cookbook.ui.detail.RecipeDetailPlaceholder
 import com.example.cookbook.ui.detail.RecipeDetailRoute
 import com.example.cookbook.ui.main.RecipeListRoute
+import com.example.cookbook.ui.newrecipe.NewRecipeRoute
 
 /**
  * The only place that reads or writes the back stack. Compact and medium windows show one pane;
@@ -60,13 +61,22 @@ fun MainNavigation(modifier: Modifier = Modifier) {
           metadata =
             ListDetailSceneStrategy.listPane(detailPlaceholder = { RecipeDetailPlaceholder() })
         ) {
-          RecipeListRoute(onRecipeClick = { id -> backStack.openRecipe(id) })
+          RecipeListRoute(
+            onRecipeClick = { id -> backStack.openRecipe(id) },
+            onNewRecipeClick = { backStack.openNewRecipe() },
+          )
         }
         entry<RecipeDetailKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
           RecipeDetailRoute(
             recipeId = RecipeId(key.recipeId),
             // The adaptive guidance forbids a back arrow on a detail pane beside its list.
             onBack = if (isTwoPane) null else { { backStack.removeLastOrNull() } },
+          )
+        }
+        entry<NewRecipeKey> {
+          NewRecipeRoute(
+            onClose = { backStack.closeNewRecipe() },
+            onSaved = { backStack.closeNewRecipe() },
           )
         }
       },
@@ -80,4 +90,17 @@ fun MainNavigation(modifier: Modifier = Modifier) {
 internal fun MutableList<NavKey>.openRecipe(id: RecipeId) {
   if (lastOrNull() is RecipeDetailKey) removeAt(lastIndex)
   add(RecipeDetailKey(id.value))
+}
+
+/** Opens the new-recipe form. A form already on top stays the only one, so a double tap is safe. */
+internal fun MutableList<NavKey>.openNewRecipe() {
+  if (lastOrNull() !is NewRecipeKey) add(NewRecipeKey)
+}
+
+/**
+ * Closes the new-recipe form. Only a form on top is removed, so a second close (Saved and a user
+ * Back at once) can never pop the list.
+ */
+internal fun MutableList<NavKey>.closeNewRecipe() {
+  if (lastOrNull() is NewRecipeKey) removeAt(lastIndex)
 }

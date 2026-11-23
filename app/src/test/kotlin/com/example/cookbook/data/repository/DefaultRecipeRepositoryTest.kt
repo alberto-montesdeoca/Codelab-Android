@@ -10,6 +10,7 @@ import com.example.cookbook.domain.model.Cuisine
 import com.example.cookbook.domain.model.DataError
 import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Difficulty
+import com.example.cookbook.domain.model.NewRecipe
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
@@ -98,6 +99,7 @@ class DefaultRecipeRepositoryTest {
         imageUrl = "https://example.com/pad-thai.png",
         rating = 4.5,
         isFavourite = false,
+        isMine = false,
       ),
       recipe,
     )
@@ -390,6 +392,62 @@ class DefaultRecipeRepositoryTest {
     assertNotNull(thrown)
   }
 
+  @Test
+  fun addRecipe_storesMineRecipeInOther() = runTest {
+    repository.addRecipe(newRecipe())
+
+    val recipe = repository.recipes.first().single()
+    assertEquals(
+      Recipe(
+        id = recipe.id,
+        title = "Soup",
+        cuisine = Cuisine("Other"),
+        difficulty = Difficulty.UNKNOWN,
+        totalMinutes = 30,
+        servings = 1,
+        imageUrl = "",
+        rating = 0.0,
+        isFavourite = false,
+        isMine = true,
+      ),
+      recipe,
+    )
+  }
+
+  @Test
+  fun addRecipe_storesIngredientsAndStepsInOrder() = runTest {
+    repository.addRecipe(
+      NewRecipe(
+        title = "Soup",
+        totalMinutes = 30,
+        ingredients = listOf("water", "salt"),
+        steps = listOf("Boil", "Season"),
+      )
+    )
+
+    val id = repository.recipes.first().single().id
+    val detail = repository.recipeDetail(id).first()
+    assertEquals(
+      listOf("water", "salt") to listOf("Boil", "Season"),
+      detail?.ingredients to detail?.steps,
+    )
+  }
+
+  @Test
+  fun addRecipe_whenWriteFails_throwsRecipeStorageException() = runTest {
+    dao.writeFailure = SQLiteException("disk full")
+
+    val thrown =
+      try {
+        repository.addRecipe(newRecipe())
+        null
+      } catch (exception: RecipeStorageException) {
+        exception
+      }
+
+    assertNotNull(thrown)
+  }
+
   private fun repositoryServing(recipes: List<RecipeDto>) =
     DefaultRecipeRepository(dao, FakeCookbookApi(recipes), Dispatchers.Unconfined)
 
@@ -398,6 +456,9 @@ class DefaultRecipeRepositoryTest {
     FakeCookbookApi(fakeRecipeDtos(10)).also {
       it.failOnCall(2, HttpException(Response.error<Any>(500, "".toResponseBody())))
     }
+
+  private fun newRecipe() =
+    NewRecipe(title = "Soup", totalMinutes = 30, ingredients = listOf("water"), steps = emptyList())
 
   private fun entity(
     remoteId: Long? = null,

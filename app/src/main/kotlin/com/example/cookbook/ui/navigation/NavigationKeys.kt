@@ -11,3 +11,6 @@ import kotlinx.serialization.Serializable
  * serialization annotation; `Navigation.kt` wraps it before handing it to the route.
  */
 @Serializable data class RecipeDetailKey(val recipeId: Long) : NavKey
+
+/** The new-recipe form. It has no scene metadata, so it fills the window at every size. */
+@Serializable data object NewRecipeKey : NavKey

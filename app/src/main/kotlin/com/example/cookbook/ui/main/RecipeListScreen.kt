@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -19,12 +23,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +41,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,8 +58,12 @@ import com.example.cookbook.domain.model.sampleRecipe
 import com.example.cookbook.ui.theme.CookbookTheme
 import kotlin.math.roundToInt
 
+/** Room below the last row, so the "New recipe" button never covers it. */
+private val NewRecipeButtonClearance = 88.dp
+
 /**
- * The recipe list. It draws [state] and reports user actions through the lambdas.
+ * The recipe list. It draws [state] and reports user actions through the lambdas. The "New recipe"
+ * button shows in every state, so a recipe can be written offline too.
  *
  * The grid state sits above the `when`, so a scroll position restored after process death survives
  * a first frame that is still Loading.
@@ -65,6 +76,7 @@ fun RecipeListScreen(
   onToggleFavourite: (Recipe) -> Unit,
   onFavouritesOnlyChange: (Boolean) -> Unit,
   onRecipeClick: (RecipeId) -> Unit,
+  onNewRecipeClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val gridState = rememberLazyGridState()
@@ -78,6 +90,16 @@ fun RecipeListScreen(
           titleContentColor = MaterialTheme.colorScheme.primary,
         ),
       )
+    },
+    floatingActionButton = {
+      // The content overload, because the text-and-icon one clears the text from semantics and
+      // takes its label from the icon. Here the visible text is the label and the icon is
+      // decorative.
+      ExtendedFloatingActionButton(onClick = onNewRecipeClick) {
+        Icon(imageVector = Icons.Filled.Add, contentDescription = null)
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(text = stringResource(R.string.new_recipe))
+      }
     },
   ) { innerPadding ->
     when (state) {
@@ -115,7 +137,7 @@ fun RecipeListScreen(
 /**
  * The header and the recipes share one grid, so the header scrolls away with the list. The
  * Scaffold's [innerPadding] goes to `contentPadding`, and the window insets it covers are consumed
- * so no child pads them again.
+ * so no child pads them again. The bottom padding also clears the "New recipe" button.
  */
 @Composable
 private fun RecipeListContent(
@@ -127,11 +149,18 @@ private fun RecipeListContent(
   onRecipeClick: (RecipeId) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val layoutDirection = LocalLayoutDirection.current
   LazyVerticalGrid(
     columns = GridCells.Adaptive(minSize = 360.dp),
     state = gridState,
     modifier = modifier.consumeWindowInsets(innerPadding),
-    contentPadding = innerPadding,
+    contentPadding =
+      PaddingValues(
+        start = innerPadding.calculateStartPadding(layoutDirection),
+        top = innerPadding.calculateTopPadding(),
+        end = innerPadding.calculateEndPadding(layoutDirection),
+        bottom = innerPadding.calculateBottomPadding() + NewRecipeButtonClearance,
+      ),
   ) {
     item(key = "header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
       RecipeListHeader(
@@ -257,6 +286,9 @@ private fun RecipeRow(
           .padding(vertical = 12.dp)
     ) {
       Text(text = recipe.title, style = MaterialTheme.typography.bodyLarge)
+      if (recipe.isMine) {
+        Text(text = stringResource(R.string.yours), style = MaterialTheme.typography.labelMedium)
+      }
       Text(
         text = stringResource(R.string.recipe_subtitle, recipe.cuisine.name, recipe.totalMinutes),
         style = MaterialTheme.typography.bodyMedium,
@@ -326,6 +358,7 @@ private fun RecipeListLoadingPreview() {
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
       onRecipeClick = {},
+      onNewRecipeClick = {},
     )
   }
 }
@@ -350,6 +383,7 @@ private fun RecipeListContentPreview() {
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
       onRecipeClick = {},
+      onNewRecipeClick = {},
     )
   }
 }
@@ -370,6 +404,7 @@ private fun RecipeListEmptyPreview() {
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
       onRecipeClick = {},
+      onNewRecipeClick = {},
     )
   }
 }
@@ -384,6 +419,7 @@ private fun RecipeListErrorPreview() {
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
       onRecipeClick = {},
+      onNewRecipeClick = {},
     )
   }
 }

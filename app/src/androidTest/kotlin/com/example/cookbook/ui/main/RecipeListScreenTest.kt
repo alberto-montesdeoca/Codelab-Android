@@ -219,12 +219,59 @@ class RecipeListScreenTest {
     composeTestRule.onNodeWithText("Favourites only").assertIsDisplayed()
   }
 
+  @Test
+  fun mineRecipe_showsYours() {
+    setScreen(
+      state =
+        successState(
+          recipes = listOf(pasta, sampleRecipe(id = 3, title = "Stew", isMine = true)),
+          stats = CookbookStats(totalRecipes = 2, favouriteCount = 1, averageMinutes = 35.0),
+        )
+    )
+
+    composeTestRule.onAllNodesWithText("Yours").assertCountEquals(1)
+  }
+
+  @Test
+  fun success_newRecipeCallsOnNewRecipeClick() {
+    var clickCount = 0
+    setScreen(state = contentState(), onNewRecipeClick = { clickCount++ })
+
+    composeTestRule.onNodeWithText("New recipe").performClick()
+
+    assertEquals(1, clickCount)
+  }
+
+  @Test
+  fun loading_newRecipeCallsOnNewRecipeClick() {
+    var clickCount = 0
+    setScreen(state = MainScreenUiState.Loading, onNewRecipeClick = { clickCount++ })
+
+    composeTestRule.onNodeWithText("New recipe").performClick()
+
+    assertEquals(1, clickCount)
+  }
+
+  @Test
+  fun error_newRecipeCallsOnNewRecipeClick() {
+    var clickCount = 0
+    setScreen(
+      state = MainScreenUiState.Error(RecipesError.OFFLINE),
+      onNewRecipeClick = { clickCount++ },
+    )
+
+    composeTestRule.onNodeWithText("New recipe").performClick()
+
+    assertEquals(1, clickCount)
+  }
+
   private fun setScreen(
     state: MainScreenUiState,
     onRefresh: () -> Unit = {},
     onToggleFavourite: (Recipe) -> Unit = {},
     onFavouritesOnlyChange: (Boolean) -> Unit = {},
     onRecipeClick: (RecipeId) -> Unit = {},
+    onNewRecipeClick: () -> Unit = {},
     configuration: DeviceConfigurationOverride? = null,
   ) {
     val screen: @Composable () -> Unit = {
@@ -235,6 +282,7 @@ class RecipeListScreenTest {
           onToggleFavourite = onToggleFavourite,
           onFavouritesOnlyChange = onFavouritesOnlyChange,
           onRecipeClick = onRecipeClick,
+          onNewRecipeClick = onNewRecipeClick,
         )
       }
     }

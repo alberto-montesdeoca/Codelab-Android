@@ -1,6 +1,7 @@
 package com.example.cookbook.domain.repository
 
 import com.example.cookbook.domain.model.DataResult
+import com.example.cookbook.domain.model.NewRecipe
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
@@ -36,4 +37,14 @@ interface RecipeRepository {
    * and changes nothing. Safe to call from the main thread.
    */
   suspend fun setFavourite(id: RecipeId, isFavourite: Boolean)
+
+  /**
+   * Stores [recipe] as a recipe the user wrote. It has no server id, so a refresh never changes
+   * it, and it is listed with `isMine = true`. The fields the form does not ask for get defaults:
+   * the "Other" cuisine, [com.example.cookbook.domain.model.Difficulty.UNKNOWN], all minutes as
+   * preparation time, one serving, no image and no rating. A failed write is thrown as
+   * [com.example.cookbook.domain.model.RecipeStorageException] and stores nothing. Safe to call
+   * from the main thread.
+   */
+  suspend fun addRecipe(recipe: NewRecipe)
 }

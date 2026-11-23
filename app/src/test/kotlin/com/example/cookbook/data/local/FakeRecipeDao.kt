@@ -13,11 +13,10 @@ import kotlinx.coroutines.flow.map
  * they are covered by the instrumented DAO tests and are not simulated here. Rows come back in
  * insertion order.
  *
- * [saveServerRecipes] is the real implementation. It runs against the six protected helpers below,
- * so the trim, the "Other" fallback and the per-recipe loop are not copied here. Ingredient and
- * step writes are stubs: [ingredientsFor] and [stepsFor] return only the lines a test seeds in
- * [ingredientTexts] and [stepTexts]. Writes that no caller uses yet throw, so a test that reaches
- * one fails loudly.
+ * [saveServerRecipes] and [insertUserRecipe] are the real implementations. They run against
+ * [insert] and the six protected helpers below, so the trim, the "Other" fallback and the
+ * per-recipe loop are not copied here. Ingredient and step writes land in [ingredientTexts] and
+ * [stepTexts], in position order, and a test may also seed those maps directly.
  */
 class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() {
   private val cuisines = cuisineNames.toMutableMap()
@@ -26,7 +25,7 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
   /** When set, [observeAll] throws it. */
   var readFailure: Throwable? = null
 
-  /** When set, [setFavourite] and [upsertServerRow] throw it and store nothing. */
+  /** When set, [insert], [setFavourite] and [upsertServerRow] throw it and store nothing. */
   var writeFailure: Throwable? = null
 
   /** When set, [ingredientsFor] and [stepsFor] throw it. */
@@ -49,6 +48,7 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
     observeAll().map { rows -> rows.firstOrNull { it.recipe.id == id } }
 
   override suspend fun insert(recipe: RecipeEntity): Long {
+    writeFailure?.let { throw it }
     require(recipe.cuisineId in cuisines) { "Unknown cuisine ${recipe.cuisineId}" }
     require(recipe.remoteId == null || recipes.value.none { it.remoteId == recipe.remoteId }) {
       "Duplicate remote id ${recipe.remoteId}"
@@ -72,9 +72,17 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
     }
   }
 
-  override suspend fun insertIngredients(ingredients: List<RecipeIngredientEntity>) = Unit
+  override suspend fun insertIngredients(ingredients: List<RecipeIngredientEntity>) {
+    ingredients.groupBy { it.recipeId }.forEach { (recipeId, lines) ->
+      ingredientTexts[recipeId] = lines.sortedBy { it.position }.map { it.text }
+    }
+  }
 
-  override suspend fun insertSteps(steps: List<RecipeStepEntity>) = Unit
+  override suspend fun insertSteps(steps: List<RecipeStepEntity>) {
+    steps.groupBy { it.recipeId }.forEach { (recipeId, lines) ->
+      stepTexts[recipeId] = lines.sortedBy { it.position }.map { it.text }
+    }
+  }
 
   override suspend fun delete(recipeId: Long) {
     recipes.value = recipes.value.filterNot { it.id == recipeId }
@@ -85,9 +93,6 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
     recipes.value =
       recipes.value.map { if (it.id == id) it.copy(isFavourite = isFavourite) else it }
   }
-
-  override suspend fun insertUserRecipe(recipe: NewUserRecipe): Long =
-    notImplemented("insertUserRecipe")
 
   // The helper queries behind saveServerRecipes. They are protected in the real DAO.
   /** Keeps the local id, the favourite flag and the user-created flag of an existing remote id. */
@@ -138,13 +143,13 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
   override suspend fun cuisineIdByName(name: String): Long =
     cuisines.entries.first { it.value.equals(name, ignoreCase = true) }.key
 
-  // Line writes are stubs, so there is nothing to delete.
-  override suspend fun deleteIngredientsOf(recipeId: Long) = Unit
+  override suspend fun deleteIngredientsOf(recipeId: Long) {
+    ingredientTexts.remove(recipeId)
+  }
 
-  override suspend fun deleteStepsOf(recipeId: Long) = Unit
+  override suspend fun deleteStepsOf(recipeId: Long) {
+    stepTexts.remove(recipeId)
+  }
 
   private fun nextId(ids: Collection<Long>): Long = (ids.maxOrNull() ?: 0L) + 1
-
-  private fun notImplemented(name: String): Nothing =
-    throw UnsupportedOperationException("FakeRecipeDao.$name is not implemented")
 }

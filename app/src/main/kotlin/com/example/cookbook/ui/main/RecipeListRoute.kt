@@ -11,6 +11,7 @@ import com.example.cookbook.domain.model.RecipeId
 @Composable
 fun RecipeListRoute(
   onRecipeClick: (RecipeId) -> Unit,
+  onNewRecipeClick: () -> Unit,
   modifier: Modifier = Modifier,
   viewModel: MainScreenViewModel = hiltViewModel(),
 ) {
@@ -21,6 +22,7 @@ fun RecipeListRoute(
     onToggleFavourite = viewModel::onToggleFavourite,
     onFavouritesOnlyChange = viewModel::onFavouritesOnlyChange,
     onRecipeClick = onRecipeClick,
+    onNewRecipeClick = onNewRecipeClick,
     modifier = modifier,
   )
 }

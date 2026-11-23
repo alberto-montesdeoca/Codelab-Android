@@ -105,6 +105,42 @@ class ValidateRecipeUseCaseTest {
       listOf(longestTitle, shortestTime, longestTime),
     )
   }
+
+  @Test
+  fun title_blank_isBlankTitle() {
+    assertEquals(RecipeValidationResult.BLANK_TITLE, validate.title(" "))
+  }
+
+  @Test
+  fun title_of81Characters_isTitleTooLong() {
+    assertEquals(
+      RecipeValidationResult.TITLE_TOO_LONG,
+      validate.title("a".repeat(MAX_TITLE_LENGTH + 1)),
+    )
+  }
+
+  @Test
+  fun minutes_null_isMinutesOutOfRange() {
+    assertEquals(RecipeValidationResult.MINUTES_OUT_OF_RANGE, validate.minutes(null))
+  }
+
+  @Test
+  fun ingredients_onlyBlank_isNoIngredients() {
+    assertEquals(RecipeValidationResult.NO_INGREDIENTS, validate.ingredients(listOf("", " ")))
+  }
+
+  @Test
+  fun fieldChecks_validValues_areValid() {
+    val results =
+      listOf(
+        validate.title("a".repeat(MAX_TITLE_LENGTH)),
+        validate.minutes(MIN_MINUTES),
+        validate.minutes(MAX_MINUTES),
+        validate.ingredients(VALID_INGREDIENTS),
+      )
+
+    assertEquals(List(4) { RecipeValidationResult.VALID }, results)
+  }
 }
 
 private const val VALID_TITLE = "Pasta"

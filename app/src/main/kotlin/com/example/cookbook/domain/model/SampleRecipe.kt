@@ -6,6 +6,7 @@ fun sampleRecipe(
   title: String = "Sample",
   totalMinutes: Int = 35,
   isFavourite: Boolean = false,
+  isMine: Boolean = false,
 ): Recipe =
   Recipe(
     id = RecipeId(id),
@@ -17,6 +18,7 @@ fun sampleRecipe(
     imageUrl = "https://example.com/recipe.webp",
     rating = 4.5,
     isFavourite = isFavourite,
+    isMine = isMine,
   )
 
 /** Sample detail for previews and tests: [recipe] with three ingredients and three steps. */

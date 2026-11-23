@@ -148,8 +148,11 @@ private fun RecipeDetailContent(
     ) { _, ingredient ->
       LineText(text = ingredient)
     }
-    item(key = "steps-heading", contentType = "heading") {
-      SectionHeading(text = stringResource(R.string.steps))
+    // A user recipe may have no steps, and an empty heading looks broken.
+    if (detail.steps.isNotEmpty()) {
+      item(key = "steps-heading", contentType = "heading") {
+        SectionHeading(text = stringResource(R.string.steps))
+      }
     }
     itemsIndexed(
       detail.steps,

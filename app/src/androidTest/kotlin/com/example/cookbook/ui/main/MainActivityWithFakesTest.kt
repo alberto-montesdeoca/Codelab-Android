@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
@@ -162,6 +163,38 @@ class MainActivityWithFakesTest {
 
     composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("Back"), timeoutMillis = 5_000)
     composeTestRule.onAllNodesWithText(PLACEHOLDER).assertCountEquals(0)
+  }
+
+  @Test
+  fun newRecipe_savedAppearsInListMarkedYours() {
+    waitForText("New recipe")
+    composeTestRule.onNodeWithText("New recipe").performClick()
+    waitForText("Title")
+
+    composeTestRule.onNodeWithText("Title").performTextInput("Stew")
+    composeTestRule.onNodeWithText("Minutes").performTextInput("30")
+    composeTestRule.onNodeWithText("Ingredients").performTextInput("water")
+    composeTestRule.onNodeWithText("Save").performClick()
+
+    waitForText("Yours")
+    composeTestRule.onAllNodesWithText("Minutes").assertCountEquals(0)
+    composeTestRule.onNodeWithText("Stew").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Yours").assertIsDisplayed()
+  }
+
+  /** The form comes back after recreation only if `NewRecipeKey` serializes. */
+  @Test
+  fun newRecipe_formStaysOpenAfterRecreate() {
+    waitForText("New recipe")
+    composeTestRule.onNodeWithText("New recipe").performClick()
+    waitForText("Title")
+    composeTestRule.onNodeWithText("Title").performTextInput("Stew")
+
+    composeTestRule.activityRule.scenario.recreate()
+
+    waitForText("Stew")
+    composeTestRule.onNodeWithText("Stew").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Minutes").assertIsDisplayed()
   }
 
   private val windowSize = mutableStateOf(DpSize(1200.dp, 800.dp))

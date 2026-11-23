@@ -1,6 +1,9 @@
 package com.example.cookbook.domain.repository
 
+import com.example.cookbook.domain.model.Cuisine
 import com.example.cookbook.domain.model.DataResult
+import com.example.cookbook.domain.model.Difficulty
+import com.example.cookbook.domain.model.NewRecipe
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
@@ -16,7 +19,9 @@ import kotlinx.coroutines.flow.map
  * In-memory [RecipeRepository]. [recipes] emits the stored list, or throws [recipesFailure] when
  * one is set. [recipeDetail] follows the same list, or throws [recipeDetailFailure]. [refresh]
  * returns [refreshResult] and changes nothing else, unless one of the hooks below is set. Every
- * hook is off by default. [refreshCalls] counts every call to [refresh].
+ * hook is off by default. [refreshCalls] counts every call to [refresh]. [addRecipe] records the
+ * call in [addedRecipes] and appends a stored recipe with the next id, the "Other" cuisine and
+ * `isMine = true`.
  */
 class FakeRecipeRepository(initialRecipes: List<Recipe> = emptyList()) : RecipeRepository {
   private val stored = MutableStateFlow(initialRecipes)
@@ -42,6 +47,18 @@ class FakeRecipeRepository(initialRecipes: List<Recipe> = emptyList()) : RecipeR
 
   /** When set, [recipeDetail] throws it instead of emitting. */
   var recipeDetailFailure: Throwable? = null
+
+  /** When set, [addRecipe] suspends until this completes, so a test can observe a running save. */
+  var addRecipeGate: CompletableDeferred<Unit>? = null
+
+  /** When set, [addRecipe] throws it and stores nothing. */
+  var addRecipeFailure: RecipeStorageException? = null
+
+  /** Every recipe [addRecipe] stored, in call order. */
+  val addedRecipes: List<NewRecipe>
+    get() = added.toList()
+
+  private val added = mutableListOf<NewRecipe>()
 
   private val ingredientsById = mutableMapOf<RecipeId, List<String>>()
   private val stepsById = mutableMapOf<RecipeId, List<String>>()
@@ -96,5 +113,25 @@ class FakeRecipeRepository(initialRecipes: List<Recipe> = emptyList()) : RecipeR
   override suspend fun setFavourite(id: RecipeId, isFavourite: Boolean) {
     setFavouriteFailure?.let { throw it }
     stored.value = stored.value.map { if (it.id == id) it.copy(isFavourite = isFavourite) else it }
+  }
+
+  override suspend fun addRecipe(recipe: NewRecipe) {
+    addRecipeGate?.await()
+    addRecipeFailure?.let { throw it }
+    added += recipe
+    val nextId = (stored.value.maxOfOrNull { it.id.value } ?: 0L) + 1
+    stored.value +=
+      Recipe(
+        id = RecipeId(nextId),
+        title = recipe.title,
+        cuisine = Cuisine("Other"),
+        difficulty = Difficulty.UNKNOWN,
+        totalMinutes = recipe.totalMinutes,
+        servings = 1,
+        imageUrl = "",
+        rating = 0.0,
+        isFavourite = false,
+        isMine = true,
+      )
   }
 }

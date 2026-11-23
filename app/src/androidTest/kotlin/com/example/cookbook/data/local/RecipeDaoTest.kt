@@ -1,6 +1,9 @@
 package com.example.cookbook.data.local
 
 import androidx.room3.Room
+import androidx.room3.executeSQL
+import androidx.room3.useReaderConnection
+import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,7 +19,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -125,10 +127,50 @@ class RecipeDaoTest {
   }
 
   @Test
-  fun insertUserRecipe_storesNothing_whenCuisineIsUnknown() = runTest {
-    assertRejected { recipeDao.insertUserRecipe(newUserRecipe(cuisineId = 999)) }
+  fun insertUserRecipe_createsOtherCuisine_whenAbsent() = runTest {
+    val id = recipeDao.insertUserRecipe(newUserRecipe(cuisineName = "Other"))
 
-    assertTrue(recipeDao.observeAll().firstMatching { true }.isEmpty())
+    val stored = storedRecipe(id)
+
+    assertEquals("Other" to true, stored.cuisineName to stored.recipe.createdByUser)
+  }
+
+  @Test
+  fun insertUserRecipe_reusesCuisine_whenNameDiffersByCaseAndPadding() = runTest {
+    val italian = cuisineDao.insert(CuisineEntity(name = "Italian"))
+
+    val id = recipeDao.insertUserRecipe(newUserRecipe(cuisineName = "  italian "))
+
+    assertEquals(italian, storedRecipe(id).recipe.cuisineId)
+  }
+
+  @Test
+  fun insertUserRecipe_storesOtherCuisine_whenNameIsBlank() = runTest {
+    val id = recipeDao.insertUserRecipe(newUserRecipe(cuisineName = "   "))
+
+    assertEquals("Other", storedRecipe(id).cuisineName)
+  }
+
+  @Test
+  fun insertUserRecipe_storesNoRecipeAndNoCuisine_whenALineWriteFails() = runTest {
+    // Fails the ingredient insert, after the cuisine and the recipe row were written.
+    database.useWriterConnection {
+      it.executeSQL(
+        "CREATE TRIGGER fail_ingredients BEFORE INSERT ON recipe_ingredients " +
+          "BEGIN SELECT RAISE(ABORT, 'forced'); END"
+      )
+    }
+
+    val failure =
+      try {
+        recipeDao.insertUserRecipe(newUserRecipe(cuisineName = "Thai"))
+        null
+      } catch (exception: SQLiteException) {
+        exception
+      }
+
+    check(failure != null) { "The insert should have failed" }
+    assertEquals(0L to 0L, count("recipes") to count("cuisines"))
   }
 
   @Test
@@ -290,19 +332,16 @@ class RecipeDaoTest {
   private suspend fun <T> Flow<T>.firstMatching(predicate: (T) -> Boolean): T =
     withContext(Dispatchers.Default) { withTimeout(5_000) { first(predicate) } }
 
+  private suspend fun count(table: String): Long =
+    database.useReaderConnection { connection ->
+      connection.usePrepared("SELECT COUNT(*) FROM $table") { statement ->
+        statement.step()
+        statement.getLong(0)
+      }
+    }
+
   private suspend fun storedRecipe(id: Long): RecipeWithCuisine =
     recipeDao.observeById(id).firstMatching { it != null } ?: error("No recipe with id $id")
-
-  private suspend fun assertRejected(block: suspend () -> Unit) {
-    val error =
-      try {
-        block()
-        null
-      } catch (e: SQLiteException) {
-        e
-      }
-    assertNotNull("Expected SQLiteException", error)
-  }
 
   private suspend fun insertRecipe(): Long =
     recipeDao.insert(recipe(cuisineDao.insert(CuisineEntity(name = "Italian"))))
@@ -310,20 +349,18 @@ class RecipeDaoTest {
   private suspend fun insertUserRecipe(
     ingredients: List<String> = listOf("water"),
     steps: List<String> = listOf("boil"),
-  ): Long {
-    val italian = cuisineDao.insert(CuisineEntity(name = "Italian"))
-    return recipeDao.insertUserRecipe(
-      newUserRecipe(cuisineId = italian, ingredients = ingredients, steps = steps)
+  ): Long =
+    recipeDao.insertUserRecipe(
+      newUserRecipe(cuisineName = "Italian", ingredients = ingredients, steps = steps)
     )
-  }
 
   private fun newUserRecipe(
-    cuisineId: Long,
+    cuisineName: String,
     ingredients: List<String> = listOf("water"),
     steps: List<String> = listOf("boil"),
   ) =
     NewUserRecipe(
-      cuisineId = cuisineId,
+      cuisineName = cuisineName,
       title = "Nonna's soup",
       difficulty = Difficulty.EASY,
       prepMinutes = 5,

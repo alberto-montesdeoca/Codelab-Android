@@ -35,4 +35,26 @@
         <item quantity="one">%1$s · %2$d min · %3$d serving</item>
         <item quantity="other">%1$s · %2$d min · %3$d servings</item>
     </plurals>
+    <string name="new_recipe">New recipe</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="title_label">Title</string>
+    <string name="minutes_label">Minutes</string>
+    <string name="ingredients_label">Ingredients</string>
+    <string name="steps_label">Steps</string>
+    <string name="title_hint">Required</string>
+    <!-- Allowed range of total minutes, as in "1 to 600". -->
+    <string name="minutes_hint">%1$d to %2$d</string>
+    <string name="ingredients_hint">One per line, at least one</string>
+    <string name="steps_hint">One per line</string>
+    <string name="error_blank_title">Enter a title</string>
+    <plurals name="error_title_too_long">
+        <item quantity="one">Use %1$d character or fewer</item>
+        <item quantity="other">Use %1$d characters or fewer</item>
+    </plurals>
+    <string name="error_minutes_out_of_range">Enter whole minutes from %1$d to %2$d</string>
+    <string name="error_no_ingredients">Add at least one ingredient</string>
+    <string name="save_failed">The recipe could not be saved. Try again.</string>
+    <!-- Marks a recipe the user wrote on this device. -->
+    <string name="yours">Yours</string>
 </resources>

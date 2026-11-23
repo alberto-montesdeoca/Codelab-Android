@@ -29,6 +29,7 @@ fun RecipeWithCuisine.toDomain(): Recipe =
     imageUrl = recipe.imageUrl,
     rating = recipe.rating,
     isFavourite = recipe.isFavourite,
+    isMine = recipe.createdByUser,
   )
 
 /** A stored value this version of the app does not know maps to [Difficulty.UNKNOWN]. */

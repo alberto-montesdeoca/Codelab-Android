@@ -2,6 +2,8 @@ package com.example.cookbook.data.repository
 
 import androidx.sqlite.SQLiteException
 import com.example.cookbook.data.dispatcher.IoDispatcher
+import com.example.cookbook.data.local.NewUserRecipe
+import com.example.cookbook.data.local.OTHER_CUISINE
 import com.example.cookbook.data.local.RecipeDao
 import com.example.cookbook.data.local.toDomain
 import com.example.cookbook.data.network.CookbookApi
@@ -10,6 +12,8 @@ import com.example.cookbook.data.network.safeApiCall
 import com.example.cookbook.data.network.toServerRecipe
 import com.example.cookbook.domain.model.DataError
 import com.example.cookbook.domain.model.DataResult
+import com.example.cookbook.domain.model.Difficulty
+import com.example.cookbook.domain.model.NewRecipe
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
@@ -66,6 +70,10 @@ constructor(
     withContext(ioDispatcher) { storage { recipeDao.setFavourite(id.value, isFavourite) } }
   }
 
+  override suspend fun addRecipe(recipe: NewRecipe) {
+    withContext(ioDispatcher) { storage { recipeDao.insertUserRecipe(recipe.toNewUserRecipe()) } }
+  }
+
   private suspend fun downloadAndSave(): DataResult<Unit> {
     val received = mutableListOf<RecipeDto>()
     while (true) {
@@ -86,6 +94,24 @@ constructor(
     return DataResult.Success(Unit)
   }
 }
+
+/**
+ * Fills the fields the form does not ask for. All minutes count as preparation, so the stored
+ * total is what the user typed.
+ */
+private fun NewRecipe.toNewUserRecipe(): NewUserRecipe =
+  NewUserRecipe(
+    cuisineName = OTHER_CUISINE,
+    title = title,
+    difficulty = Difficulty.UNKNOWN,
+    prepMinutes = totalMinutes,
+    cookMinutes = 0,
+    servings = 1,
+    imageUrl = "",
+    rating = 0.0,
+    ingredients = ingredients,
+    steps = steps,
+  )
 
 /** Runs a database write and rethrows its storage failures as [RecipeStorageException]. */
 private inline fun <T> storage(write: () -> T): T =
