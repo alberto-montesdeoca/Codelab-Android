@@ -11,6 +11,7 @@ import com.example.cookbook.domain.model.DataError
 import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Difficulty
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
 import com.example.cookbook.domain.model.RecipeStorageException
 import java.io.IOException
@@ -25,6 +26,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -323,6 +325,63 @@ class DefaultRecipeRepositoryTest {
     val thrown =
       try {
         repository.recipes.first()
+        null
+      } catch (exception: RecipeStorageException) {
+        exception
+      }
+
+    assertNotNull(thrown)
+  }
+
+  @Test
+  fun recipeDetail_carriesRecipeAndOrderedLines() = runTest {
+    val localId = dao.insert(entity(title = "Pasta"))
+    dao.ingredientTexts[localId] = listOf("spaghetti", "salt")
+    dao.stepTexts[localId] = listOf("Boil the water", "Cook the pasta")
+
+    val detail = repository.recipeDetail(RecipeId(localId)).first()
+
+    assertEquals(
+      RecipeDetail(
+        recipe = repository.recipes.first().single(),
+        ingredients = listOf("spaghetti", "salt"),
+        steps = listOf("Boil the water", "Cook the pasta"),
+      ),
+      detail,
+    )
+  }
+
+  @Test
+  fun recipeDetail_unknownId_emitsNull() = runTest {
+    dao.insert(entity())
+
+    assertNull(repository.recipeDetail(RecipeId(999)).first())
+  }
+
+  @Test
+  fun recipeDetail_readFailure_throwsStorageException() = runTest {
+    val localId = dao.insert(entity())
+    dao.readFailure = SQLiteException("corrupt")
+
+    val thrown =
+      try {
+        repository.recipeDetail(RecipeId(localId)).first()
+        null
+      } catch (exception: RecipeStorageException) {
+        exception
+      }
+
+    assertNotNull(thrown)
+  }
+
+  @Test
+  fun recipeDetail_lineReadFailure_throwsStorageException() = runTest {
+    val localId = dao.insert(entity())
+    dao.lineReadFailure = SQLiteException("corrupt")
+
+    val thrown =
+      try {
+        repository.recipeDetail(RecipeId(localId)).first()
         null
       } catch (exception: RecipeStorageException) {
         exception

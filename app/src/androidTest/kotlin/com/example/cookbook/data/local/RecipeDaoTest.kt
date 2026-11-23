@@ -6,8 +6,10 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.cookbook.domain.model.Difficulty
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -245,6 +247,40 @@ class RecipeDaoTest {
     val rows = recipeDao.observeAll().firstMatching { it.size == 2 }
     assertEquals(listOf("Other", "Other"), rows.map { it.cuisineName })
     assertEquals(1, rows.map { it.recipe.cuisineId }.distinct().size)
+  }
+
+  @Test
+  fun linesFor_returnsIngredientsAndStepsInOrder() = runTest {
+    val id =
+      insertUserRecipe(ingredients = listOf("water", "beans"), steps = listOf("boil", "serve"))
+
+    assertEquals(
+      RecipeLines(ingredients = listOf("water", "beans"), steps = listOf("boil", "serve")),
+      recipeDao.linesFor(id),
+    )
+  }
+
+  @Test
+  fun observeById_reEmitsAfterServerSaveRewritesSteps() = runTest {
+    recipeDao.saveServerRecipes(listOf(serverRecipe(remoteId = 7, steps = listOf("toast"))))
+    val id = recipeDao.observeAll().firstMatching { it.size == 1 }.single().recipe.id
+
+    // Times out, and fails, when the save does not make observeById emit a second time.
+    val reEmitted =
+      withContext(Dispatchers.Default) {
+        withTimeout(5_000) {
+          val received = Channel<RecipeWithCuisine?>(Channel.UNLIMITED)
+          val collector = launch { recipeDao.observeById(id).collect { received.send(it) } }
+          received.receive()
+          recipeDao.saveServerRecipes(
+            listOf(serverRecipe(remoteId = 7, steps = listOf("toast", "simmer")))
+          )
+          received.receive().also { collector.cancel() }
+        }
+      }
+
+    assertEquals(id, reEmitted?.recipe?.id)
+    assertEquals(listOf("toast", "simmer"), recipeDao.stepsFor(id).map { it.text })
   }
 
   /**

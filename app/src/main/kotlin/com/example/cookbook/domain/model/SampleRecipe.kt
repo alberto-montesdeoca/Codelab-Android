@@ -18,3 +18,11 @@ fun sampleRecipe(
     rating = 4.5,
     isFavourite = isFavourite,
   )
+
+/** Sample detail for previews and tests: [recipe] with three ingredients and three steps. */
+fun sampleRecipeDetail(
+  recipe: Recipe = sampleRecipe(title = "Pasta"),
+  ingredients: List<String> = listOf("spaghetti", "2 cloves of garlic", "olive oil"),
+  steps: List<String> =
+    listOf("Boil the water", "Cook the spaghetti", "Toss with the garlic and oil"),
+): RecipeDetail = RecipeDetail(recipe = recipe, ingredients = ingredients, steps = steps)

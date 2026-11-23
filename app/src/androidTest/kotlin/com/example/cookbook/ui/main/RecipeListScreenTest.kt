@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.example.cookbook.domain.model.CookbookStats
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeId
 import com.example.cookbook.domain.model.sampleRecipe
 import com.example.cookbook.ui.theme.CookbookTheme
 import org.junit.Assert.assertEquals
@@ -177,6 +178,16 @@ class RecipeListScreenTest {
   }
 
   @Test
+  fun clickingRecipe_reportsItsId() {
+    var clicked: RecipeId? = null
+    setScreen(state = contentState(), onRecipeClick = { clicked = it })
+
+    composeTestRule.onNodeWithText("Soup").performClick()
+
+    assertEquals(RecipeId(2), clicked)
+  }
+
+  @Test
   fun compactWidth_showsRecipeTitles() {
     setScreen(
       state = contentState(),
@@ -213,6 +224,7 @@ class RecipeListScreenTest {
     onRefresh: () -> Unit = {},
     onToggleFavourite: (Recipe) -> Unit = {},
     onFavouritesOnlyChange: (Boolean) -> Unit = {},
+    onRecipeClick: (RecipeId) -> Unit = {},
     configuration: DeviceConfigurationOverride? = null,
   ) {
     val screen: @Composable () -> Unit = {
@@ -222,6 +234,7 @@ class RecipeListScreenTest {
           onRefresh = onRefresh,
           onToggleFavourite = onToggleFavourite,
           onFavouritesOnlyChange = onFavouritesOnlyChange,
+          onRecipeClick = onRecipeClick,
         )
       }
     }

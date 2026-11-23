@@ -9,13 +9,15 @@ import kotlinx.coroutines.flow.map
  * real query joins.
  *
  * It rejects what the real schema rejects (unknown cuisine, duplicate remote id). Ordering, the
- * ingredient and step queries and the cascade delete belong to the real DAO, so they are covered by
- * the instrumented DAO tests and are not simulated here. Rows come back in insertion order.
+ * ingredient and step writes, the cascade delete and flow invalidation belong to the real DAO, so
+ * they are covered by the instrumented DAO tests and are not simulated here. Rows come back in
+ * insertion order.
  *
  * [saveServerRecipes] is the real implementation. It runs against the six protected helpers below,
- * so the trim, the "Other" fallback and the per-recipe loop are not copied here. Ingredients and
- * steps are not modelled. Writes that no caller uses yet throw, so a test that reaches one fails
- * loudly.
+ * so the trim, the "Other" fallback and the per-recipe loop are not copied here. Ingredient and
+ * step writes are stubs: [ingredientsFor] and [stepsFor] return only the lines a test seeds in
+ * [ingredientTexts] and [stepTexts]. Writes that no caller uses yet throw, so a test that reaches
+ * one fails loudly.
  */
 class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() {
   private val cuisines = cuisineNames.toMutableMap()
@@ -26,6 +28,15 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
 
   /** When set, [setFavourite] and [upsertServerRow] throw it and store nothing. */
   var writeFailure: Throwable? = null
+
+  /** When set, [ingredientsFor] and [stepsFor] throw it. */
+  var lineReadFailure: Throwable? = null
+
+  /** Ingredient lines [ingredientsFor] returns, by local recipe id, in the order given. */
+  val ingredientTexts = mutableMapOf<Long, List<String>>()
+
+  /** Step lines [stepsFor] returns, by local recipe id, in the order given. */
+  val stepTexts = mutableMapOf<Long, List<String>>()
 
   override fun observeAll(): Flow<List<RecipeWithCuisine>> =
     recipes
@@ -47,9 +58,19 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
     return id
   }
 
-  override suspend fun ingredientsFor(recipeId: Long): List<RecipeIngredientEntity> = emptyList()
+  override suspend fun ingredientsFor(recipeId: Long): List<RecipeIngredientEntity> {
+    lineReadFailure?.let { throw it }
+    return ingredientTexts[recipeId].orEmpty().mapIndexed { position, text ->
+      RecipeIngredientEntity(recipeId = recipeId, position = position, text = text)
+    }
+  }
 
-  override suspend fun stepsFor(recipeId: Long): List<RecipeStepEntity> = emptyList()
+  override suspend fun stepsFor(recipeId: Long): List<RecipeStepEntity> {
+    lineReadFailure?.let { throw it }
+    return stepTexts[recipeId].orEmpty().mapIndexed { position, text ->
+      RecipeStepEntity(recipeId = recipeId, position = position, text = text)
+    }
+  }
 
   override suspend fun insertIngredients(ingredients: List<RecipeIngredientEntity>) = Unit
 
@@ -117,7 +138,7 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
   override suspend fun cuisineIdByName(name: String): Long =
     cuisines.entries.first { it.value.equals(name, ignoreCase = true) }.key
 
-  // Ingredients and steps are not modelled, so there is nothing to delete.
+  // Line writes are stubs, so there is nothing to delete.
   override suspend fun deleteIngredientsOf(recipeId: Long) = Unit
 
   override suspend fun deleteStepsOf(recipeId: Long) = Unit

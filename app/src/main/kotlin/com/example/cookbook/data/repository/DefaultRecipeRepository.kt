@@ -11,6 +11,7 @@ import com.example.cookbook.data.network.toServerRecipe
 import com.example.cookbook.domain.model.DataError
 import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
 import com.example.cookbook.domain.model.RecipeStorageException
 import com.example.cookbook.domain.repository.RecipeRepository
@@ -19,6 +20,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -36,6 +38,26 @@ constructor(
     recipeDao
       .observeAll()
       .map { rows -> rows.map { it.toDomain() } }
+      .catch { cause -> throw storageFailure(cause) }
+
+  /**
+   * Observes the `recipes` row and reads the lines after each emission. This relies on an
+   * invariant of [RecipeDao]: every write that changes a recipe's ingredients or steps also writes
+   * its `recipes` row in the same transaction (`saveServerRecipes` upserts it, `insertUserRecipe`
+   * inserts it, `delete` cascades from it). The row write makes `observeById` emit again, and the
+   * lines are read after the commit, in one transaction. A future write that changes only the lines
+   * would not refresh an open detail.
+   */
+  override fun recipeDetail(id: RecipeId): Flow<RecipeDetail?> =
+    recipeDao
+      .observeById(id.value)
+      .map { row ->
+        row?.let {
+          val lines = recipeDao.linesFor(id.value)
+          RecipeDetail(recipe = it.toDomain(), ingredients = lines.ingredients, steps = lines.steps)
+        }
+      }
+      .flowOn(ioDispatcher)
       .catch { cause -> throw storageFailure(cause) }
 
   override suspend fun refresh(): DataResult<Unit> = withContext(ioDispatcher) { downloadAndSave() }

@@ -2,6 +2,7 @@ package com.example.cookbook.domain.repository
 
 import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
 import kotlinx.coroutines.flow.Flow
 
@@ -11,6 +12,13 @@ interface RecipeRepository {
    * read is thrown as [com.example.cookbook.domain.model.RecipeStorageException].
    */
   val recipes: Flow<List<Recipe>>
+
+  /**
+   * The stored recipe [id] with its ordered ingredients and steps, following the database: it
+   * emits again when the recipe changes, and `null` when no stored recipe has that [id]. A failed
+   * read is thrown as [com.example.cookbook.domain.model.RecipeStorageException].
+   */
+  fun recipeDetail(id: RecipeId): Flow<RecipeDetail?>
 
   /**
    * Downloads every page of recipes and saves them in one write.

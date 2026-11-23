@@ -2,6 +2,7 @@ package com.example.cookbook.domain.repository
 
 import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeDetail
 import com.example.cookbook.domain.model.RecipeId
 import com.example.cookbook.domain.model.RecipeStorageException
 import kotlinx.coroutines.CompletableDeferred
@@ -9,11 +10,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 /**
  * In-memory [RecipeRepository]. [recipes] emits the stored list, or throws [recipesFailure] when
- * one is set. [refresh] returns [refreshResult] and changes nothing else, unless one of the hooks
- * below is set. Every hook is off by default. [refreshCalls] counts every call to [refresh].
+ * one is set. [recipeDetail] follows the same list, or throws [recipeDetailFailure]. [refresh]
+ * returns [refreshResult] and changes nothing else, unless one of the hooks below is set. Every
+ * hook is off by default. [refreshCalls] counts every call to [refresh].
  */
 class FakeRecipeRepository(initialRecipes: List<Recipe> = emptyList()) : RecipeRepository {
   private val stored = MutableStateFlow(initialRecipes)
@@ -37,9 +40,42 @@ class FakeRecipeRepository(initialRecipes: List<Recipe> = emptyList()) : RecipeR
   /** The number of times [refresh] was called, including calls that then suspend or throw. */
   var refreshCalls = 0
 
+  /** When set, [recipeDetail] throws it instead of emitting. */
+  var recipeDetailFailure: Throwable? = null
+
+  private val ingredientsById = mutableMapOf<RecipeId, List<String>>()
+  private val stepsById = mutableMapOf<RecipeId, List<String>>()
+
   override val recipes: Flow<List<Recipe>> = flow {
     recipesFailure?.let { throw it }
     emitAll(stored)
+  }
+
+  /**
+   * The stored recipe [id] with the lines set by [setDetailLines], or `null` when no stored recipe
+   * has that [id]. Emits again whenever the stored recipes change.
+   */
+  override fun recipeDetail(id: RecipeId): Flow<RecipeDetail?> = flow {
+    recipeDetailFailure?.let { throw it }
+    emitAll(
+      stored.map { recipes ->
+        recipes
+          .firstOrNull { it.id == id }
+          ?.let {
+            RecipeDetail(
+              recipe = it,
+              ingredients = ingredientsById[id].orEmpty(),
+              steps = stepsById[id].orEmpty(),
+            )
+          }
+      }
+    )
+  }
+
+  /** Sets the lines [recipeDetail] returns for [id]. Call it before collecting. */
+  fun setDetailLines(id: RecipeId, ingredients: List<String>, steps: List<String>) {
+    ingredientsById[id] = ingredients
+    stepsById[id] = steps
   }
 
   /** Replaces the stored recipes. Active collectors of [recipes] receive the new list. */

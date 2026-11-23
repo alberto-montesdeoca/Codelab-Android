@@ -43,6 +43,17 @@ abstract class RecipeDao {
   )
   abstract suspend fun stepsFor(recipeId: Long): List<RecipeStepEntity>
 
+  /**
+   * The ingredient and step texts of [recipeId], each in order, read in one transaction so both
+   * lists come from the same committed state.
+   */
+  @Transaction
+  open suspend fun linesFor(recipeId: Long): RecipeLines =
+    RecipeLines(
+      ingredients = ingredientsFor(recipeId).map { it.text },
+      steps = stepsFor(recipeId).map { it.text },
+    )
+
   /** Returns the new local id. Throws when another recipe already has the same remote id. */
   @Insert abstract suspend fun insert(recipe: RecipeEntity): Long
 

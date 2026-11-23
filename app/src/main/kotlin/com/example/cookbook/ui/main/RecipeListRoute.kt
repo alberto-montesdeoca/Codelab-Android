@@ -5,10 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.cookbook.domain.model.RecipeId
 
 /** Connects [MainScreenViewModel] to the stateless [RecipeListScreen]. */
 @Composable
 fun RecipeListRoute(
+  onRecipeClick: (RecipeId) -> Unit,
   modifier: Modifier = Modifier,
   viewModel: MainScreenViewModel = hiltViewModel(),
 ) {
@@ -18,6 +20,7 @@ fun RecipeListRoute(
     onRefresh = viewModel::onRefresh,
     onToggleFavourite = viewModel::onToggleFavourite,
     onFavouritesOnlyChange = viewModel::onFavouritesOnlyChange,
+    onRecipeClick = onRecipeClick,
     modifier = modifier,
   )
 }

@@ -1,5 +1,6 @@
 package com.example.cookbook.ui.main
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -43,11 +46,17 @@ import androidx.compose.ui.unit.dp
 import com.example.cookbook.R
 import com.example.cookbook.domain.model.CookbookStats
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeId
 import com.example.cookbook.domain.model.sampleRecipe
 import com.example.cookbook.ui.theme.CookbookTheme
 import kotlin.math.roundToInt
 
-/** The recipe list. It draws [state] and reports user actions through the lambdas. */
+/**
+ * The recipe list. It draws [state] and reports user actions through the lambdas.
+ *
+ * The grid state sits above the `when`, so a scroll position restored after process death survives
+ * a first frame that is still Loading.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeListScreen(
@@ -55,8 +64,10 @@ fun RecipeListScreen(
   onRefresh: () -> Unit,
   onToggleFavourite: (Recipe) -> Unit,
   onFavouritesOnlyChange: (Boolean) -> Unit,
+  onRecipeClick: (RecipeId) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val gridState = rememberLazyGridState()
   Scaffold(
     modifier = modifier,
     topBar = {
@@ -84,9 +95,11 @@ fun RecipeListScreen(
       is MainScreenUiState.Success ->
         RecipeListContent(
           state = state,
+          gridState = gridState,
           innerPadding = innerPadding,
           onToggleFavourite = onToggleFavourite,
           onFavouritesOnlyChange = onFavouritesOnlyChange,
+          onRecipeClick = onRecipeClick,
           modifier = Modifier.fillMaxSize(),
         )
       is MainScreenUiState.Error ->
@@ -107,13 +120,16 @@ fun RecipeListScreen(
 @Composable
 private fun RecipeListContent(
   state: MainScreenUiState.Success,
+  gridState: LazyGridState,
   innerPadding: PaddingValues,
   onToggleFavourite: (Recipe) -> Unit,
   onFavouritesOnlyChange: (Boolean) -> Unit,
+  onRecipeClick: (RecipeId) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   LazyVerticalGrid(
     columns = GridCells.Adaptive(minSize = 360.dp),
+    state = gridState,
     modifier = modifier.consumeWindowInsets(innerPadding),
     contentPadding = innerPadding,
   ) {
@@ -145,6 +161,7 @@ private fun RecipeListContent(
           RecipeRow(
             recipe = recipe,
             onToggleFavourite = onToggleFavourite,
+            onRecipeClick = onRecipeClick,
             modifier = Modifier.fillMaxWidth(),
           )
         }
@@ -214,17 +231,31 @@ private fun RecipeListHeader(
   }
 }
 
+/**
+ * The text column opens the recipe. The favourite toggle stays a separate 48dp target, so TalkBack
+ * reaches each action on its own.
+ */
 @Composable
 private fun RecipeRow(
   recipe: Recipe,
   onToggleFavourite: (Recipe) -> Unit,
+  onRecipeClick: (RecipeId) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Row(
     modifier = modifier.padding(horizontal = 16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Column(modifier = Modifier.weight(1f).padding(vertical = 12.dp)) {
+    Column(
+      modifier =
+        Modifier.weight(1f)
+          .clickable(
+            onClickLabel = stringResource(R.string.open_recipe),
+            role = Role.Button,
+            onClick = { onRecipeClick(recipe.id) },
+          )
+          .padding(vertical = 12.dp)
+    ) {
       Text(text = recipe.title, style = MaterialTheme.typography.bodyLarge)
       Text(
         text = stringResource(R.string.recipe_subtitle, recipe.cuisine.name, recipe.totalMinutes),
@@ -294,6 +325,7 @@ private fun RecipeListLoadingPreview() {
       onRefresh = {},
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
+      onRecipeClick = {},
     )
   }
 }
@@ -317,6 +349,7 @@ private fun RecipeListContentPreview() {
       onRefresh = {},
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
+      onRecipeClick = {},
     )
   }
 }
@@ -336,6 +369,7 @@ private fun RecipeListEmptyPreview() {
       onRefresh = {},
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
+      onRecipeClick = {},
     )
   }
 }
@@ -349,6 +383,7 @@ private fun RecipeListErrorPreview() {
       onRefresh = {},
       onToggleFavourite = {},
       onFavouritesOnlyChange = {},
+      onRecipeClick = {},
     )
   }
 }

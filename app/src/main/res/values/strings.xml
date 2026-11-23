@@ -21,4 +21,18 @@
     <string name="error_bad_data">The server sent recipes this app cannot read. Try again later.</string>
     <string name="error_storage">Recipes could not be read from this device. Try again later.</string>
     <string name="retry">Retry</string>
+    <string name="open_recipe">Open recipe</string>
+    <string name="back">Back</string>
+    <string name="ingredients">Ingredients</string>
+    <string name="steps">Steps</string>
+    <string name="loading_recipe">Loading recipe</string>
+    <string name="error_recipe_not_found">This recipe is no longer available.</string>
+    <string name="error_recipe_storage">This recipe could not be read from this device.</string>
+    <string name="select_recipe">Select a recipe to see its ingredients and steps.</string>
+    <string name="step_number">%1$d. %2$s</string>
+    <!-- Recipe summary: cuisine, total minutes and servings, as in "Italian · 35 min · 4 servings". -->
+    <plurals name="recipe_summary">
+        <item quantity="one">%1$s · %2$d min · %3$d serving</item>
+        <item quantity="other">%1$s · %2$d min · %3$d servings</item>
+    </plurals>
 </resources>
