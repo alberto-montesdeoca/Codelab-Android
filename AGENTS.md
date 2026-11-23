@@ -51,6 +51,7 @@ data/repository/     Repository implementations and their Hilt bindings
 - Domain layer: only models, repository interfaces and logic shared by more than one screen. Do not wrap a repository call in a use case that just forwards it.
 - Null safety and types: no `!!`. Use enums and `@JvmInline value class` for closed sets and ids. Do not add an `else` branch to a `when` over your own sealed types.
 - Coroutines: catch specific exceptions, never a blanket `catch (e: Exception)` that swallows `CancellationException`.
+- Exceptions across layers: a repository translates library exceptions (SQLite, IO) into a domain exception. A ViewModel catches only that domain exception, never a library type, and never installs a `CoroutineExceptionHandler` to hide failures.
 - Networking: HTTPS only, no cleartext exceptions.
 - Room: name tables and columns explicitly. Filter and sort in the query. Never `SELECT *` (or `table.*`): list the columns each query needs. Commit exported schemas in `app/schemas/`, and add a migration test whenever the schema version changes.
 - Secrets: never store tokens or passwords in DataStore or SharedPreferences. Use the Android Keystore.
@@ -76,12 +77,12 @@ data/repository/     Repository implementations and their Hilt bindings
 - Build: `./gradlew assembleDebug`
 - Unit tests: `./gradlew testDebugUnitTest`
 - One test class: `./gradlew testDebugUnitTest --tests "com.example.cookbook.ui.main.MainScreenViewModelTest"`
-- Instrumented and UI tests (device or emulator needed): `./gradlew connectedDebugAndroidTest`
+- Instrumented and UI tests (a booted device or emulator is needed; start one with `android emulator start <name>`): `./gradlew connectedDebugAndroidTest`
 - Lint: `./gradlew lint`
 - Before finishing a task, run `assembleDebug`, `testDebugUnitTest` and `lint`. All must pass.
 
 ## Workflow
-- Use the `android` CLI (load the `android-cli` skill first) for any native Android work: SDK setup, emulators and devices, installing and running the app, screenshots and layout inspection, rendering Compose previews, analysing APKs/AABs, and docs lookups. Prefer it over raw `adb`, `emulator`, `sdkmanager` or web searches. Gradle commands above still build and test.
-- Search the official Android docs (`android docs`) before using an API you have not seen in this project.
+- Use the `android` CLI (load the `android-cli` skill first) for any native Android work: SDK setup, emulators and devices, installing and running the app, screenshots and layout inspection, rendering Compose previews, analysing APKs/AABs, and docs lookups. Prefer it over raw `adb`, `emulator`, `sdkmanager` or web searches. Gradle commands above still build and test. After installing or running the app, confirm the package is present with `adb shell pm list packages`; if it is missing, reinstall with `adb install -r <apk>`.
+- Search the official Android docs (`android docs`) before using an API you have not seen in this project. If the docs don't name a type or behaviour you rely on, confirm it in the library source or the dependency jar before you use it. Where the Android docs and this file disagree, this file wins; record the reason in the plan.
 - Don't edit generated files (`build/`, `app/schemas/` by hand) or `local.properties`.
 - Keep this file short. Put rules that matter only now and then in a skill.
