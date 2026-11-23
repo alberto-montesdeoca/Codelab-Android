@@ -81,6 +81,7 @@ data/repository/     Repository implementations and their Hilt bindings
 - Before finishing a task, run `assembleDebug`, `testDebugUnitTest` and `lint`. All must pass.
 
 ## Workflow
-- Search the official Android docs before using an API you have not seen in this project.
+- Use the `android` CLI (load the `android-cli` skill first) for any native Android work: SDK setup, emulators and devices, installing and running the app, screenshots and layout inspection, rendering Compose previews, analysing APKs/AABs, and docs lookups. Prefer it over raw `adb`, `emulator`, `sdkmanager` or web searches. Gradle commands above still build and test.
+- Search the official Android docs (`android docs`) before using an API you have not seen in this project.
 - Don't edit generated files (`build/`, `app/schemas/` by hand) or `local.properties`.
 - Keep this file short. Put rules that matter only now and then in a skill.
