@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Cookbook</string>
+    <string name="recipes_error">Could not load recipes.</string>
 </resources>

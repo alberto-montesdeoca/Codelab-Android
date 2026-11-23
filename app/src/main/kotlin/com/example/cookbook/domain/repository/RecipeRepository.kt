@@ -2,19 +2,30 @@ package com.example.cookbook.domain.repository
 
 import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeId
 import kotlinx.coroutines.flow.Flow
 
 interface RecipeRepository {
-  /** The stored recipes. Read from the database only, so they stay readable offline. */
+  /**
+   * The stored recipes. Read from the database only, so they stay readable offline. A failed
+   * read is thrown as [com.example.cookbook.domain.model.RecipeStorageException].
+   */
   val recipes: Flow<List<Recipe>>
 
   /**
    * Downloads every page of recipes and saves them in one write.
    *
    * [DataResult.Success] means the database was updated. [DataResult.Failure] means nothing was
-   * written and the stored recipes are unchanged. Unexpected storage failures propagate as
-   * exceptions. Safe to call from the main thread, because the calls it makes move themselves off
-   * it.
+   * written and the stored recipes are unchanged. A failed database write is thrown as
+   * [com.example.cookbook.domain.model.RecipeStorageException]. Safe to call from the main thread,
+   * because the calls it makes move themselves off it.
    */
   suspend fun refresh(): DataResult<Unit>
+
+  /**
+   * Sets the favourite flag of the stored recipe [id] to [isFavourite]. An unknown [id] changes
+   * nothing. A failed write is thrown as [com.example.cookbook.domain.model.RecipeStorageException]
+   * and changes nothing. Safe to call from the main thread.
+   */
+  suspend fun setFavourite(id: RecipeId, isFavourite: Boolean)
 }

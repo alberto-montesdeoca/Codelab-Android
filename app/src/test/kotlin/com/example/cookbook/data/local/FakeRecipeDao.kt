@@ -21,10 +21,18 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
   private val cuisines = cuisineNames.toMutableMap()
   private val recipes = MutableStateFlow<List<RecipeEntity>>(emptyList())
 
+  /** When set, [observeAll] throws it. */
+  var readFailure: Throwable? = null
+
+  /** When set, [setFavourite] and [upsertServerRow] throw it and store nothing. */
+  var writeFailure: Throwable? = null
+
   override fun observeAll(): Flow<List<RecipeWithCuisine>> =
-    recipes.map { rows ->
-      rows.map { RecipeWithCuisine(it, cuisines.getValue(it.cuisineId)) }
-    }
+    recipes
+      .map { rows ->
+        readFailure?.let { throw it }
+        rows.map { RecipeWithCuisine(it, cuisines.getValue(it.cuisineId)) }
+      }
 
   override fun observeById(id: Long): Flow<RecipeWithCuisine?> =
     observeAll().map { rows -> rows.firstOrNull { it.recipe.id == id } }
@@ -51,8 +59,11 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
     recipes.value = recipes.value.filterNot { it.id == recipeId }
   }
 
-  override suspend fun setFavourite(id: Long, isFavourite: Boolean): Unit =
-    notImplemented("setFavourite")
+  override suspend fun setFavourite(id: Long, isFavourite: Boolean) {
+    writeFailure?.let { throw it }
+    recipes.value =
+      recipes.value.map { if (it.id == id) it.copy(isFavourite = isFavourite) else it }
+  }
 
   override suspend fun insertUserRecipe(recipe: NewUserRecipe): Long =
     notImplemented("insertUserRecipe")
@@ -70,6 +81,7 @@ class FakeRecipeDao(cuisineNames: Map<Long, String> = emptyMap()) : RecipeDao() 
     imageUrl: String,
     rating: Double,
   ) {
+    writeFailure?.let { throw it }
     require(cuisineId in cuisines) { "Unknown cuisine $cuisineId" }
     val existing = recipes.value.firstOrNull { it.remoteId == remoteId }
     val row =

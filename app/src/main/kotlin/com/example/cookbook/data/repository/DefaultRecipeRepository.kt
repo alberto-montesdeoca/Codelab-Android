@@ -1,5 +1,6 @@
 package com.example.cookbook.data.repository
 
+import androidx.sqlite.SQLiteException
 import com.example.cookbook.data.dispatcher.IoDispatcher
 import com.example.cookbook.data.local.RecipeDao
 import com.example.cookbook.data.local.toDomain
@@ -10,10 +11,14 @@ import com.example.cookbook.data.network.toServerRecipe
 import com.example.cookbook.domain.model.DataError
 import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.RecipeId
+import com.example.cookbook.domain.model.RecipeStorageException
 import com.example.cookbook.domain.repository.RecipeRepository
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -28,9 +33,16 @@ constructor(
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : RecipeRepository {
   override val recipes: Flow<List<Recipe>> =
-    recipeDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+    recipeDao
+      .observeAll()
+      .map { rows -> rows.map { it.toDomain() } }
+      .catch { cause -> throw storageFailure(cause) }
 
   override suspend fun refresh(): DataResult<Unit> = withContext(ioDispatcher) { downloadAndSave() }
+
+  override suspend fun setFavourite(id: RecipeId, isFavourite: Boolean) {
+    withContext(ioDispatcher) { storage { recipeDao.setFavourite(id.value, isFavourite) } }
+  }
 
   private suspend fun downloadAndSave(): DataResult<Unit> {
     val received = mutableListOf<RecipeDto>()
@@ -48,7 +60,21 @@ constructor(
       received += page.recipes
       if (received.size >= page.total) break
     }
-    recipeDao.saveServerRecipes(received.map { it.toServerRecipe() })
+    storage { recipeDao.saveServerRecipes(received.map { it.toServerRecipe() }) }
     return DataResult.Success(Unit)
   }
 }
+
+/** Runs a database write and rethrows its storage failures as [RecipeStorageException]. */
+private inline fun <T> storage(write: () -> T): T =
+  try {
+    write()
+  } catch (exception: SQLiteException) {
+    throw RecipeStorageException(exception)
+  } catch (exception: IOException) {
+    throw RecipeStorageException(exception)
+  }
+
+/** Wraps a storage failure seen on a read flow. Any other exception passes through unchanged. */
+private fun storageFailure(cause: Throwable): Throwable =
+  if (cause is SQLiteException || cause is IOException) RecipeStorageException(cause) else cause

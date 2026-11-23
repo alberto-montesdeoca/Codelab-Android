@@ -48,7 +48,7 @@ fun MainScreen(
       MainScreen(recipes = state.recipes, modifier = modifier)
     }
     is MainScreenUiState.Error -> {
-      Text("Error loading data: ${state.throwable.message}")
+      Text(stringResource(R.string.recipes_error))
     }
   }
 }

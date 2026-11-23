@@ -1,5 +1,6 @@
 package com.example.cookbook.data.repository
 
+import androidx.sqlite.SQLiteException
 import com.example.cookbook.data.local.FakeRecipeDao
 import com.example.cookbook.data.local.RecipeEntity
 import com.example.cookbook.data.network.FakeCookbookApi
@@ -11,6 +12,7 @@ import com.example.cookbook.domain.model.DataResult
 import com.example.cookbook.domain.model.Difficulty
 import com.example.cookbook.domain.model.Recipe
 import com.example.cookbook.domain.model.RecipeId
+import com.example.cookbook.domain.model.RecipeStorageException
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -252,6 +255,80 @@ class DefaultRecipeRepositoryTest {
     val after = refreshing.recipes.first()
     assertEquals(40, after.size)
     assertEquals(idsByTitle, after.associate { it.title to it.id })
+  }
+
+  @Test
+  fun setFavourite_marksStoredRecipeAsFavourite() = runTest {
+    val localId = dao.insert(entity(isFavourite = false))
+
+    repository.setFavourite(RecipeId(localId), true)
+
+    assertTrue(repository.recipes.first().single().isFavourite)
+  }
+
+  @Test
+  fun setFavourite_clearsTheFlag() = runTest {
+    val localId = dao.insert(entity(isFavourite = true))
+
+    repository.setFavourite(RecipeId(localId), false)
+
+    assertFalse(repository.recipes.first().single().isFavourite)
+  }
+
+  @Test
+  fun setFavourite_unknownId_changesNothing() = runTest {
+    dao.insert(entity(isFavourite = false))
+
+    repository.setFavourite(RecipeId(999), true)
+
+    assertFalse(repository.recipes.first().single().isFavourite)
+  }
+
+  @Test
+  fun setFavourite_whenWriteFails_throwsRecipeStorageException() = runTest {
+    val localId = dao.insert(entity(isFavourite = false))
+    dao.writeFailure = SQLiteException("disk full")
+
+    val thrown =
+      try {
+        repository.setFavourite(RecipeId(localId), true)
+        null
+      } catch (exception: RecipeStorageException) {
+        exception
+      }
+
+    assertNotNull(thrown)
+  }
+
+  @Test
+  fun refresh_whenDatabaseWriteFails_throwsRecipeStorageException() = runTest {
+    dao.writeFailure = SQLiteException("disk full")
+    val refreshing = repositoryServing(fakeRecipeDtos(10))
+
+    val thrown =
+      try {
+        refreshing.refresh()
+        null
+      } catch (exception: RecipeStorageException) {
+        exception
+      }
+
+    assertNotNull(thrown)
+  }
+
+  @Test
+  fun recipes_whenReadFails_throwsRecipeStorageException() = runTest {
+    dao.readFailure = IOException("corrupt")
+
+    val thrown =
+      try {
+        repository.recipes.first()
+        null
+      } catch (exception: RecipeStorageException) {
+        exception
+      }
+
+    assertNotNull(thrown)
   }
 
   private fun repositoryServing(recipes: List<RecipeDto>) =
