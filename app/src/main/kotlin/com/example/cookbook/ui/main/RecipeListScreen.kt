@@ -1,0 +1,354 @@
+package com.example.cookbook.ui.main
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.cookbook.R
+import com.example.cookbook.domain.model.CookbookStats
+import com.example.cookbook.domain.model.Recipe
+import com.example.cookbook.domain.model.sampleRecipe
+import com.example.cookbook.ui.theme.CookbookTheme
+import kotlin.math.roundToInt
+
+/** The recipe list. It draws [state] and reports user actions through the lambdas. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RecipeListScreen(
+  state: MainScreenUiState,
+  onRefresh: () -> Unit,
+  onToggleFavourite: (Recipe) -> Unit,
+  onFavouritesOnlyChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Scaffold(
+    modifier = modifier,
+    topBar = {
+      CenterAlignedTopAppBar(
+        title = { Text(stringResource(R.string.app_name)) },
+        colors = TopAppBarDefaults.topAppBarColors(
+          containerColor = MaterialTheme.colorScheme.primaryContainer,
+          titleContentColor = MaterialTheme.colorScheme.primary,
+        ),
+      )
+    },
+  ) { innerPadding ->
+    when (state) {
+      MainScreenUiState.Loading -> {
+        val loadingLabel = stringResource(R.string.loading_recipes)
+        Box(
+          modifier = Modifier.padding(innerPadding).fillMaxSize(),
+          contentAlignment = Alignment.Center,
+        ) {
+          CircularProgressIndicator(
+            modifier = Modifier.semantics { contentDescription = loadingLabel },
+          )
+        }
+      }
+      is MainScreenUiState.Success ->
+        RecipeListContent(
+          state = state,
+          innerPadding = innerPadding,
+          onToggleFavourite = onToggleFavourite,
+          onFavouritesOnlyChange = onFavouritesOnlyChange,
+          modifier = Modifier.fillMaxSize(),
+        )
+      is MainScreenUiState.Error ->
+        RecipesErrorMessage(
+          error = state.error,
+          onRefresh = onRefresh,
+          modifier = Modifier.padding(innerPadding).fillMaxSize(),
+        )
+    }
+  }
+}
+
+/**
+ * The header and the recipes share one grid, so the header scrolls away with the list. The
+ * Scaffold's [innerPadding] goes to `contentPadding`, and the window insets it covers are consumed
+ * so no child pads them again.
+ */
+@Composable
+private fun RecipeListContent(
+  state: MainScreenUiState.Success,
+  innerPadding: PaddingValues,
+  onToggleFavourite: (Recipe) -> Unit,
+  onFavouritesOnlyChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  LazyVerticalGrid(
+    columns = GridCells.Adaptive(minSize = 360.dp),
+    modifier = modifier.consumeWindowInsets(innerPadding),
+    contentPadding = innerPadding,
+  ) {
+    item(key = "header", contentType = "header", span = { GridItemSpan(maxLineSpan) }) {
+      RecipeListHeader(
+        stats = state.stats,
+        favouritesOnly = state.favouritesOnly,
+        onFavouritesOnlyChange = onFavouritesOnlyChange,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
+    when {
+      state.stats.totalRecipes == 0 ->
+        item(key = "empty", contentType = "empty", span = { GridItemSpan(maxLineSpan) }) {
+          EmptyRecipesMessage(
+            text = stringResource(R.string.no_recipes_yet),
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      state.favouritesOnly && state.stats.favouriteCount == 0 ->
+        item(key = "no-favourites", contentType = "empty", span = { GridItemSpan(maxLineSpan) }) {
+          EmptyRecipesMessage(
+            text = stringResource(R.string.no_favourites_yet),
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      else ->
+        items(state.recipes, key = { it.id.value }, contentType = { "recipe" }) { recipe ->
+          RecipeRow(
+            recipe = recipe,
+            onToggleFavourite = onToggleFavourite,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+    }
+  }
+}
+
+@Composable
+private fun RecipeListHeader(
+  stats: CookbookStats,
+  favouritesOnly: Boolean,
+  onFavouritesOnlyChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val averageText =
+    if (stats.totalRecipes == 0) {
+      stringResource(R.string.no_average_yet)
+    } else {
+      stringResource(R.string.average_minutes, stats.averageMinutes.roundToInt())
+    }
+  Column(
+    modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+      Text(
+        text = pluralStringResource(R.plurals.recipe_count, stats.totalRecipes, stats.totalRecipes),
+        modifier = Modifier.weight(1f),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Text(
+        text =
+          pluralStringResource(
+            R.plurals.favourite_count,
+            stats.favouriteCount,
+            stats.favouriteCount,
+          ),
+        modifier = Modifier.weight(1f),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Text(
+        text = averageText,
+        modifier = Modifier.weight(1f),
+        style = MaterialTheme.typography.titleMedium,
+      )
+    }
+    if (stats.totalRecipes > 0) {
+      Row(
+        modifier =
+          Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(
+              value = favouritesOnly,
+              role = Role.Switch,
+              onValueChange = onFavouritesOnlyChange,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = stringResource(R.string.favourites_only),
+          modifier = Modifier.weight(1f),
+          style = MaterialTheme.typography.bodyLarge,
+        )
+        Switch(checked = favouritesOnly, onCheckedChange = null)
+      }
+    }
+  }
+}
+
+@Composable
+private fun RecipeRow(
+  recipe: Recipe,
+  onToggleFavourite: (Recipe) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier.padding(horizontal = 16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(modifier = Modifier.weight(1f).padding(vertical = 12.dp)) {
+      Text(text = recipe.title, style = MaterialTheme.typography.bodyLarge)
+      Text(
+        text = stringResource(R.string.recipe_subtitle, recipe.cuisine.name, recipe.totalMinutes),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+    }
+    IconToggleButton(
+      checked = recipe.isFavourite,
+      onCheckedChange = { onToggleFavourite(recipe) },
+    ) {
+      Icon(
+        imageVector =
+          if (recipe.isFavourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+        contentDescription = stringResource(R.string.favourite_recipe, recipe.title),
+      )
+    }
+  }
+}
+
+@Composable
+private fun EmptyRecipesMessage(text: String, modifier: Modifier = Modifier) {
+  Box(
+    modifier = modifier.padding(24.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      text = text,
+      style = MaterialTheme.typography.bodyLarge,
+      textAlign = TextAlign.Center,
+    )
+  }
+}
+
+@Composable
+private fun RecipesErrorMessage(
+  error: RecipesError,
+  onRefresh: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val message =
+    when (error) {
+      RecipesError.OFFLINE -> stringResource(R.string.error_offline)
+      RecipesError.SERVER_ERROR -> stringResource(R.string.error_server)
+      RecipesError.BAD_DATA -> stringResource(R.string.error_bad_data)
+      RecipesError.STORAGE -> stringResource(R.string.error_storage)
+    }
+  Column(
+    modifier = modifier.padding(24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+  ) {
+    Text(
+      text = message,
+      style = MaterialTheme.typography.bodyLarge,
+      textAlign = TextAlign.Center,
+    )
+    Button(onClick = onRefresh) { Text(stringResource(R.string.retry)) }
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RecipeListLoadingPreview() {
+  CookbookTheme {
+    RecipeListScreen(
+      state = MainScreenUiState.Loading,
+      onRefresh = {},
+      onToggleFavourite = {},
+      onFavouritesOnlyChange = {},
+    )
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RecipeListContentPreview() {
+  CookbookTheme {
+    RecipeListScreen(
+      state =
+        MainScreenUiState.Success(
+          recipes =
+            listOf(
+              sampleRecipe(id = 1, title = "Pasta", isFavourite = true),
+              sampleRecipe(id = 2, title = "Soup"),
+            ),
+          stats = CookbookStats(totalRecipes = 2, favouriteCount = 1, averageMinutes = 35.0),
+          favouritesOnly = false,
+          isRefreshing = false,
+        ),
+      onRefresh = {},
+      onToggleFavourite = {},
+      onFavouritesOnlyChange = {},
+    )
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RecipeListEmptyPreview() {
+  CookbookTheme {
+    RecipeListScreen(
+      state =
+        MainScreenUiState.Success(
+          recipes = emptyList(),
+          stats = CookbookStats(totalRecipes = 0, favouriteCount = 0, averageMinutes = 0.0),
+          favouritesOnly = false,
+          isRefreshing = false,
+        ),
+      onRefresh = {},
+      onToggleFavourite = {},
+      onFavouritesOnlyChange = {},
+    )
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RecipeListErrorPreview() {
+  CookbookTheme {
+    RecipeListScreen(
+      state = MainScreenUiState.Error(RecipesError.OFFLINE),
+      onRefresh = {},
+      onToggleFavourite = {},
+      onFavouritesOnlyChange = {},
+    )
+  }
+}

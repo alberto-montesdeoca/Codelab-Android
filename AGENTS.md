@@ -72,6 +72,8 @@ data/repository/     Repository implementations and their Hilt bindings
 - Name a test after the behaviour (`blankTitle_isMissingTitle`). A test has one reason to fail and uses no real network, disk or clock.
 - Write or update tests with every change to a ViewModel, repository or screen.
 - Unit tests go in `app/src/test`. Instrumented and Compose UI tests go in `app/src/androidTest`.
+- Screenshot tests are `@PreviewTest` functions in `app/src/screenshotTest` (AGP test suite `screenshotTest`). References are in `app/src/screenshotTestDefaultDebug/reference/`. Review every diff before updating references.
+- `app/build.gradle.kts` has two settings the screenshot engine needs: `unitTests.isIncludeAndroidResources = true`, and `enableUnitTest` on the `release` variant (AGP 9 disables it by default; the cast to `HasUnitTestBuilder` is the documented API). Keep both when changing the test setup.
 
 ## Commands
 - Build: `./gradlew assembleDebug`
@@ -79,6 +81,7 @@ data/repository/     Repository implementations and their Hilt bindings
 - One test class: `./gradlew testDebugUnitTest --tests "com.example.cookbook.ui.main.MainScreenViewModelTest"`
 - Instrumented and UI tests (a booted device or emulator is needed; start one with `android emulator start <name>`): `./gradlew connectedDebugAndroidTest`
 - Lint: `./gradlew lint`
+- Screenshot tests: `./gradlew testDebugScreenshotTestDefaultTestSuite`. Update references only after reviewing the diffs: `./gradlew updateDebugScreenshotTestDefaultTestSuite`.
 - Before finishing a task, run `assembleDebug`, `testDebugUnitTest` and `lint`. All must pass.
 
 ## Workflow

@@ -1,4 +1,24 @@
 <resources>
     <string name="app_name">Cookbook</string>
-    <string name="recipes_error">Could not load recipes.</string>
+    <string name="loading_recipes">Loading recipes</string>
+    <plurals name="recipe_count">
+        <item quantity="one">%1$d recipe</item>
+        <item quantity="other">%1$d recipes</item>
+    </plurals>
+    <plurals name="favourite_count">
+        <item quantity="one">%1$d favourite</item>
+        <item quantity="other">%1$d favourites</item>
+    </plurals>
+    <string name="average_minutes">%1$d min average</string>
+    <string name="no_average_yet">No average yet</string>
+    <string name="favourites_only">Favourites only</string>
+    <string name="favourite_recipe">Favourite %1$s</string>
+    <string name="recipe_subtitle">%1$s · %2$d min</string>
+    <string name="no_recipes_yet">No recipes yet.</string>
+    <string name="no_favourites_yet">No favourites yet. Turn off the favourites filter to see every recipe.</string>
+    <string name="error_offline">You are offline. Check your connection and try again.</string>
+    <string name="error_server">The server could not load recipes. Try again later.</string>
+    <string name="error_bad_data">The server sent recipes this app cannot read. Try again later.</string>
+    <string name="error_storage">Recipes could not be read from this device. Try again later.</string>
+    <string name="retry">Retry</string>
 </resources>

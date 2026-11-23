@@ -1,4 +1,5 @@
 plugins {
+  id("jacoco")
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
@@ -21,6 +22,9 @@ android {
   }
 
   buildTypes {
+    debug {
+      enableUnitTestCoverage = true
+    }
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -35,6 +39,20 @@ android {
     aidl = false
     buildConfig = true
     shaders = false
+  }
+
+  testOptions {
+    // Compose Preview rendering needs compiled Android resources in unit tests.
+    unitTests.isIncludeAndroidResources = true
+    screenshotTests.create("screenshotTest") {
+      engineVersion = libs.versions.composeScreenshot.get()
+      targetVariants.add("debug")
+
+      dependencies {
+        implementation(libs.androidx.compose.ui.tooling)
+        implementation(libs.compose.screenshot.validation.api)
+      }
+    }
   }
 
   packaging {
@@ -76,6 +94,7 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
+  implementation(libs.androidx.compose.material.icons.core)
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests
@@ -119,4 +138,12 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.okhttp.logging.interceptor)
   implementation(libs.kotlinx.serialization.json)
+}
+
+// The Compose screenshot engine needs unit tests enabled for every variant it checks, including
+// release, where AGP disables them by default.
+androidComponents {
+  beforeVariants { variant ->
+    (variant as com.android.build.api.variant.HasUnitTestBuilder).enableUnitTest = true
+  }
 }
